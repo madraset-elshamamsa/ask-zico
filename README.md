@@ -157,6 +157,7 @@ node tools/run-assistant-worker-retrieval-eval.mjs --eval examples/evals/assista
 - [Integration](docs/integration.md) — contract stub, proxy responsibilities, and upgrades.
 - [Deployment](docs/deployment.md) — reviewed manual deployment and verification.
 - [Operations](docs/operations.md) — migrations, health checks, rollback, and observability.
+- [Evaluation](docs/evaluation.md) — question sets, pass limits, baseline result, and run-once holdouts.
 - [Release readiness](docs/releasing.md) — release, security, and publication checklist.
 - [OpenAPI contract](contract/openapi.yaml) — stable v1 HTTP interface.
 - [Changelog](CHANGELOG.md) — released changes.
