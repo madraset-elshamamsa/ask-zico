@@ -1,0 +1,15 @@
+{
+  "id": "site-pages",
+  "questions": "questions.jsonl",
+  "top_k": 5,
+  "gates": [
+    { "metric": "hit_at_k", "min": 0.85 },
+    { "metric": "language_gap", "max": 0.1 },
+    { "metric": "expected_source_cited", "min": 0.75 },
+    { "metric": "false_handoff", "max": 0.1 },
+    { "metric": "out_of_scope_handoff", "min": 0.9 },
+    { "metric": "answer_language_correct", "min": 0.98 },
+    { "metric": "unretrieved_citations", "max": 0 },
+    { "metric": "p95_seconds", "max": 15 }
+  ]
+}
