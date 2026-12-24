@@ -14,7 +14,7 @@ export type AssistantTranslationDebug = AssistantTranslationMetadata & {
 };
 
 export type Confidence = "retrieval_only" | "low" | "medium" | "high";
-export type RetrievalMode = "controlled_hybrid" | "controlled_vector" | "controlled_lexical";
+export type RetrievalMode = "controlled_hybrid" | "controlled_vector" | "controlled_lexical" | "fixed_reply";
 
 export type AssistantFollowUpContext = {
   parent_message_id: string;
@@ -308,6 +308,10 @@ export type AssistantAnswerDebug =
     provider_attempts?: AssistantProviderAttempt[];
   }
   | {
+    mode: "fixed_reply";
+    reply_id: string;
+  }
+  | {
     mode: "fallback";
     reason:
     | "actor_daily_quota"
@@ -460,6 +464,7 @@ export type Env = AssistantAccessEnv &
     ASSISTANT_ABOUT_ENABLED?: string;
     ASSISTANT_CARTOON_ENABLED?: string;
     ASSISTANT_SENEKSAR_ENABLED?: string;
+    ASSISTANT_FIXED_REPLIES_ENABLED?: string;
     RETRIEVAL_TOP_K?: string;
     RETRIEVAL_CANDIDATE_K?: string;
     ASSISTANT_AI?: AssistantAiBinding;

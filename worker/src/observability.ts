@@ -67,16 +67,19 @@ export async function storeAssistantQueryEvent(env: Env, input: AssistantObserva
 
   const createdAt = input.createdAt ?? new Date().toISOString();
   const answerDebug = input.response.debug?.answer;
-  const answerMode = answerDebug?.mode ?? null;
+  // The answer_mode and response_kind columns only allow model outcomes, so a fixed reply
+  // leaves them empty and is identified by its retrieval_mode.
+  const isFixedReply = answerDebug?.mode === "fixed_reply";
+  const answerMode = isFixedReply ? null : answerDebug?.mode ?? null;
   const answerFailureReason = answerDebug?.mode === "handoff" ? answerDebug.reason : null;
-  const answered = answerDebug?.mode === "grounded" && input.response.answer.trim().length > 0;
+  const answered = (answerDebug?.mode === "grounded" || isFixedReply) && input.response.answer.trim().length > 0;
   const preview = answered ? answerPreview(input.response.answer) : { value: null, truncated: 0 };
   const retrievedReferences = input.chunks.length > 0;
   const citedReferences = input.response.citations.length > 0;
   const latencyMs = Math.max(0, Math.round(Date.now() - input.startedAt));
   const responseKind = input.request.retrieval_only
     ? "retrieval_only"
-    : answerDebug?.mode === "grounded" ? "model" : "fallback";
+    : isFixedReply ? null : answerDebug?.mode === "grounded" ? "model" : "fallback";
   const fallbackReason = answerDebug?.mode === "fallback" ? answerDebug.reason : null;
   const quotaBlockReason = fallbackReason && fallbackReason !== "model_provider_error" && fallbackReason !== "retrieval_error" ? fallbackReason : null;
   const compactContext = answerDebug?.mode === "grounded" && answerDebug.compact_context === true;

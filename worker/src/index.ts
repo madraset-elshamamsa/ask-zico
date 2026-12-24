@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { createFixedReplyResponse, findFixedReply } from "./fixed-replies";
 import { normalizeArabicForSearch } from "./arabic";
 import { detectMessageLanguage, hasSubstantiveEnglish, translateEnglishRetrievalQuery } from "./language";
 import { createGroundedAnswer, createHandoffAnswer } from "./answer";
@@ -169,6 +170,30 @@ app.post("/api/assistant/message", async (c) => {
       answer_language: "ar" as const,
       ...(access.role === "eval" ? { debug: internalResponse.debug } : {}),
     }, 400);
+  }
+
+  // Before the quota check: these replies cost no search and no model call.
+  const fixedReply = request.retrieval_only || request.follow_up
+    ? null
+    : await findFixedReply(c.env, request.message);
+  if (fixedReply) {
+    const response = createFixedReplyResponse({
+      conversationId: request.conversation_id,
+      query: request.message,
+      reply: fixedReply,
+      detectedLanguage,
+      answerLanguage,
+    });
+    finalizeResponseCpu(response, cpu);
+    await scheduleAssistantQueryEvent(c, {
+      request,
+      response,
+      normalizedQuery: normalizeArabicForSearch(request.message),
+      chunks: [],
+      startedAt,
+      workerCpu: snapshotCpu(cpu),
+    });
+    return c.json(response);
   }
 
   if (access.role === "eval" || !request.retrieval_only) {

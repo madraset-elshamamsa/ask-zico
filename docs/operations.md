@@ -27,6 +27,13 @@ Rollback is deployment rollback plus restoring that pre-migration database backu
 reviewed table rebuild); SQLite does not make these five added columns independently useful
 to remove during an incident.
 
+Fixed replies answer whole messages, such as greetings, without search, model calls, or
+quota. To use them, set `ASSISTANT_FIXED_REPLIES_ENABLED` to `true` and store a JSON array in
+the `ASSISTANT_CHUNKS` namespace under `replies:fixed`. Each entry needs `id`, `phrases`,
+`answer_ar`, and `answer_en`, and may have a `link` with `url` (HTTPS), `title_ar`, and
+`title_en`. Spelling and punctuation are normalized, but a phrase never matches part of a
+longer question. In query events these replies have `retrieval_mode` set to `fixed_reply`.
+
 For incidents, set `ASSISTANT_FALLBACK_ONLY_MODE` to `true` in the deployed environment,
 verify `/health`, and test the trusted proxy. Roll back with a previously reviewed Worker
 version through Cloudflare; do not change a consuming website's pin to an unreviewed commit.
