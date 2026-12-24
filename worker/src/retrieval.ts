@@ -774,8 +774,7 @@ async function retrieveMetadataCandidates(
         chunk,
         score: Math.max(scoreMetadataChunk(chunk, queryFeatures), identifierScore) +
           (dateMatch ? 1000 : 0),
-        structuredMatch: dateMatch || identifierScore > 0 ||
-          hasMetadataIdentityMatch(chunk, queryFeatures),
+        directMatch: dateMatch || identifierScore > 0,
       };
     })
     .filter((entry) => entry.score > 0)
@@ -786,7 +785,7 @@ async function retrieveMetadataCandidates(
       rank: index + 1,
       source: "metadata" as const,
       score: entry.score,
-      structuredMatch: entry.structuredMatch,
+      structuredMatch: entry.directMatch || hasMetadataIdentityMatch(entry.chunk, queryFeatures),
       semanticDomain: semanticDomainField(entry.chunk),
       sourceLibrary: entry.chunk.source_library,
     }));
@@ -991,6 +990,8 @@ function hasMetadataIdentityMatch(
     );
 }
 
+type LexicalFieldValue = { value: string; looseValue: string };
+
 function scoreLexicalChunk(chunk: LexicalRecord, query: LexicalQueryFeatures): number {
   const shouldUseEnrichment = chunk.semanticDomain === "bible" || chunk.semanticDomain === "taqs";
   const haystacks = [
@@ -1018,20 +1019,24 @@ function scoreLexicalChunk(chunk: LexicalRecord, query: LexicalQueryFeatures): n
   ];
   const tokens = query.tokens;
   const queryPhrases = query.phrases;
+  // Normalizing the record text dominates scoring time, so do it once per field.
+  const values: LexicalFieldValue[] = [];
   let score = 0;
 
   for (const haystack of haystacks) {
     const value = normalizeLexicalValue(haystack.value);
+    if (!value) continue;
     const compactValue = compactSearchValue(value);
     const looseValue = stripInternalAlefs(value);
+    values.push({ value, looseValue });
     if (value.includes(query.normalizedQuery)) {
       score += haystack.weight;
     }
-    for (const token of tokens) {
+    for (const [index, token] of tokens.entries()) {
       const tokenFactor = lexicalTokenFactor(token);
       if (value.includes(token)) {
         score += Math.max(0.25, Math.floor(haystack.weight / 4) * tokenFactor);
-      } else if (token.length >= 4 && looseValue.includes(stripInternalAlefs(token))) {
+      } else if (token.length >= 4 && looseValue.includes(query.looseTokens[index])) {
         score += Math.max(0.25, Math.floor(haystack.weight / 5) * tokenFactor);
       }
     }
@@ -1049,7 +1054,7 @@ function scoreLexicalChunk(chunk: LexicalRecord, query: LexicalQueryFeatures): n
     }
   }
 
-  score += queryCoveragePrior(haystacks, query.coverageTokenGroups);
+  score += queryCoveragePrior(values, query.coverageTokenGroups);
   score += titleCoveragePrior(chunk, tokens);
 
   if (isBroadTitleQuery(chunk, query.normalizedQuery, tokens)) {
@@ -1060,18 +1065,18 @@ function scoreLexicalChunk(chunk: LexicalRecord, query: LexicalQueryFeatures): n
 }
 
 function queryCoveragePrior(
-  haystacks: Array<{ value: unknown }>,
+  values: LexicalFieldValue[],
   coverageGroups: string[][],
 ): number {
   if (!coverageGroups.length) {
     return 0;
   }
 
-  const values = haystacks.map((haystack) => normalizeLexicalValue(haystack.value as string | undefined));
   const matched = coverageGroups.filter((group) =>
-    group.some((token) =>
-      values.some((value) => value.includes(token) || stripInternalAlefs(value).includes(stripInternalAlefs(token))),
-    ),
+    group.some((token) => {
+      const looseToken = stripInternalAlefs(token);
+      return values.some(({ value, looseValue }) => value.includes(token) || looseValue.includes(looseToken));
+    }),
   ).length;
   if (!matched) {
     return 0;
@@ -1417,33 +1422,45 @@ async function hydrateCandidates(
   const chunks: RetrievedChunk[] = [];
   const seenDocumentIds = new Set<string>();
 
-  for (const candidate of candidates) {
-    let stored: unknown = candidate.chunk ?? cache?.get(candidate.chunk_id);
-    if (!stored) {
-      try {
-        stored = await env.ASSISTANT_CHUNKS?.get(candidate.chunk_id, { type: "json" });
-        if (stored) {
-          cache?.set(candidate.chunk_id, stored);
-        }
-      } catch {
-        stored = null;
-      }
-    }
-    const chunk = toRetrievedChunk(stored, candidate.score);
-    if (chunk) {
-      if (distinctDocuments && seenDocumentIds.has(chunk.doc_id)) {
+  // KV reads dominate this phase, so each window loads in parallel. Ranking order is kept.
+  for (let offset = 0; offset < candidates.length && chunks.length < limit; offset += limit) {
+    const window = candidates.slice(offset, offset + limit);
+    const storedChunks = await Promise.all(window.map((candidate) => loadCandidateChunk(env, candidate, cache)));
+    for (const [index, candidate] of window.entries()) {
+      const chunk = toRetrievedChunk(storedChunks[index], candidate.score);
+      if (!chunk || (distinctDocuments && seenDocumentIds.has(chunk.doc_id))) {
         continue;
       }
       seenDocumentIds.add(chunk.doc_id);
       chunks.push(chunk);
-    }
-    if (chunks.length >= limit) {
-      break;
+      if (chunks.length >= limit) {
+        break;
+      }
     }
   }
 
   cpu?.addWallPhase?.(phaseName, performance.now() - startedAt);
   return chunks;
+}
+
+async function loadCandidateChunk(
+  env: Env,
+  candidate: RetrievalCandidate,
+  cache?: Map<string, unknown>,
+): Promise<unknown> {
+  const known = candidate.chunk ?? cache?.get(candidate.chunk_id);
+  if (known) {
+    return known;
+  }
+  try {
+    const stored = await env.ASSISTANT_CHUNKS?.get(candidate.chunk_id, { type: "json" });
+    if (stored) {
+      cache?.set(candidate.chunk_id, stored);
+    }
+    return stored;
+  } catch {
+    return null;
+  }
 }
 
 function toRetrievedChunk(value: unknown, score: number): RetrievedChunk | null {

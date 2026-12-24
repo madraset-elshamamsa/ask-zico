@@ -1,6 +1,6 @@
 import { buildAnswerContext, parseAnswerContextOptions } from "./answer-context";
 import { estimateModelCostUsd } from "./economics";
-import { isMeaningfullyArabic, isMeaningfullyEnglish } from "./language";
+import { isMeaningfullyArabic, isMeaningfullyEnglish, MODEL_CALL_TIMEOUT_MS } from "./language";
 import { reserveGeminiModelQuota, reserveOpenRouterQuota } from "./model-quota";
 import type { AnswerContext } from "./answer-context";
 import type {
@@ -244,7 +244,7 @@ export async function createGroundedAnswer(
       const languageMatches = input.answerLanguage === undefined
         || (input.answerLanguage === "en"
           ? isMeaningfullyEnglish(answer.answer)
-          : isMeaningfullyArabic(answer.answer));
+          : isMeaningfullyArabic(answer.answer, batchChunks.map((chunk) => chunk.text).join("\n")));
       if (!languageMatches) {
         if (attempt < MAX_MODEL_ATTEMPTS) {
           retryReason = "wrong_answer_language";
@@ -425,6 +425,7 @@ async function callGeminiProvider(input: {
         `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: "POST",
+          signal: AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
           headers: {
             "content-type": "application/json",
           },
@@ -586,6 +587,7 @@ async function callOpenRouterProvider(input: {
   try {
     const response = await input.fetchImpl(`${baseUrl}/chat/completions`, {
       method: "POST",
+      signal: AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
       headers: {
         authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",

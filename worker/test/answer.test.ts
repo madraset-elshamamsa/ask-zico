@@ -86,6 +86,26 @@ describe("validateModelAnswer", () => {
 });
 
 describe("createGroundedAnswer", () => {
+  test("moves to the next model when a call times out", async () => {
+    const signals: unknown[] = [];
+    const result = await createGroundedAnswer({
+      ASSISTANT_GEMINI_API_KEY: "gemini-key",
+      ASSISTANT_GEMINI_MODEL_LADDER: "gemini-hangs,gemini-works",
+      ASSISTANT_LLM_FETCH: async (url, init) => {
+        signals.push(init?.signal);
+        if (String(url).includes("gemini-hangs")) throw new DOMException("timed out", "TimeoutError");
+        return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+          status: "ANSWERED", answer: "The internal path starts from the heart.", confidence: "high",
+          cited_chunk_ids: ["doc:internal-path:0"],
+        }) }] } }] });
+      },
+    } as Env, { query: "What is the internal path?", chunks, answerLanguage: "en" });
+
+    expect(result).toMatchObject({ ok: true, debug: { model_name: "gemini-works" } });
+    expect(signals).toHaveLength(2);
+    expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
+  });
+
   test.each([
     { answerLanguage: "ar" as const, wrongAnswer: "The inner path begins in the heart." },
     { answerLanguage: "en" as const, wrongAnswer: "الطريق الداخلي يبدأ من القلب." },

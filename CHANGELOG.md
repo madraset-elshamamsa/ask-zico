@@ -10,6 +10,9 @@ tags and separately versions its HTTP contract.
 - Advanced the HTTP contract to v1.1 with `detected_language` and `answer_language`.
 - Added translation observability, an additive D1 migration, an AR/EN example client, and
   25 bilingual retrieval-parity evaluation pairs.
+- Loaded evidence chunks in parallel, added a 10-second limit to each model call, and stopped
+  treating Latin-keyed Coptic letters quoted from a source as a wrong-language answer.
+- Stopped repeating text normalization and alias matching while scoring keyword results.
 - Added 40 bilingual question pairs with pass limits, a baseline result for the live Worker,
   and a tool for run-once holdout evaluations.
 
