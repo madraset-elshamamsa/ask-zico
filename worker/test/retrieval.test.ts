@@ -68,6 +68,33 @@ function createEnv(kvCalls: KvCall[] = []): Env {
 }
 
 describe("retrieveChunks", () => {
+  test("loads candidate chunks in parallel and keeps their ranking", async () => {
+    const ids = ["a", "b", "missing", "c"].map((name) => `doc:${name}:0`);
+    let active = 0;
+    let peak = 0;
+    const env = createEnv();
+    env.RETRIEVAL_TOP_K = "3";
+    env.ASSISTANT_VECTORIZE = {
+      query: async () => ({ matches: ids.map((id, index) => ({ id, score: 0.95 - index / 100 })) }),
+    };
+    env.ASSISTANT_CHUNKS = {
+      get: async (key) => {
+        if (!ids.includes(key) || key.includes("missing")) return null;
+        active += 1;
+        peak = Math.max(peak, active);
+        // Later candidates finish first, so arrival order differs from rank.
+        await new Promise((resolve) => setTimeout(resolve, 20 - ids.indexOf(key) * 5));
+        active -= 1;
+        return { ...lookupChunks["wa3zat:Ef5arestia:0"], doc_id: key.slice(0, -2), chunk_id: key };
+      },
+    };
+
+    const result = await retrieveChunks(env, "الطريق الداخلي");
+
+    expect(result.map((chunk) => chunk.chunk_id)).toEqual(["doc:a:0", "doc:b:0", "doc:c:0"]);
+    expect(peak).toBeGreaterThan(1);
+  });
+
   test("adds the original English message as a secondary vector query while keeping Arabic routing", async () => {
     const embeddingInputs: string[] = [];
     const vectorFilters: unknown[] = [];

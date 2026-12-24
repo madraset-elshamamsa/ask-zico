@@ -9,6 +9,7 @@ const ARABIC_SCRIPT = /\p{Script=Arabic}/u;
 const LATIN_SCRIPT = /\p{Script=Latin}/u;
 const COPTIC_SCRIPT = /\p{Script=Coptic}/u;
 const LETTER = /\p{Letter}/u;
+const WORDS = /[\p{Letter}\p{Mark}'’-]+/gu;
 const QUOTED_SPANS = /"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|«[^»]*»/gu;
 const ENGLISH_FUNCTION_WORDS = new Set([
   "a", "about", "an", "and", "are", "can", "could", "did", "do", "does",
@@ -27,6 +28,8 @@ const NON_ENGLISH_LATIN_MARKERS = new Set([
   // Portuguese
   "batismo", "diga", "porque", "voce",
 ]);
+// A hung provider call must not hold the visitor's request open.
+export const MODEL_CALL_TIMEOUT_MS = 10_000;
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
@@ -56,8 +59,10 @@ export function hasSubstantiveEnglish(message: string): boolean {
   return latin >= 16 && latin > arabic * 1.25;
 }
 
-export function isMeaningfullyArabic(value: string): boolean {
-  const { arabic, latin, other } = scriptWordCounts(value);
+// Latin words copied from sourceText are quotations (the corpus writes Coptic in a Latin-keyed
+// font), so they do not count against an Arabic answer.
+export function isMeaningfullyArabic(value: string, sourceText = ""): boolean {
+  const { arabic, latin, other } = scriptWordCounts(value, new Set(sourceText.match(WORDS) ?? []));
   if (arabic === 1 && latin === 0 && other === 0) {
     const arabicLetters = [...value].filter((character) => ARABIC_SCRIPT.test(character)).length;
     return arabicLetters >= 3;
@@ -75,12 +80,13 @@ function isLikelyEnglishLatinMessage(value: string): boolean {
   return true;
 }
 
-function scriptWordCounts(value: string): { arabic: number; latin: number; other: number } {
+function scriptWordCounts(value: string, quotedWords: Set<string>): { arabic: number; latin: number; other: number } {
   let arabic = 0;
   let latin = 0;
   let other = 0;
-  for (const word of value.match(/[\p{Letter}\p{Mark}'’-]+/gu) ?? []) {
+  for (const word of value.match(WORDS) ?? []) {
     if (ARABIC_SCRIPT.test(word)) arabic += 1;
+    else if (quotedWords.has(word)) continue;
     else if (LATIN_SCRIPT.test(word)) latin += 1;
     else if (!COPTIC_SCRIPT.test(word)) other += 1;
   }
@@ -127,6 +133,7 @@ export async function translateEnglishRetrievalQuery(query: string, env: Env): P
   try {
       const response = await fetchImpl(`${env.ASSISTANT_GEMINI_BASE_URL ?? GEMINI_BASE_URL}/models/${geminiModel}:generateContent?key=${encodeURIComponent(env.ASSISTANT_GEMINI_API_KEY)}`, {
         method: "POST",
+        signal: AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0 } }),
       });
@@ -152,6 +159,7 @@ export async function translateEnglishRetrievalQuery(query: string, env: Env): P
     try {
       const response = await fetchImpl(`${env.ASSISTANT_LLM_BASE_URL ?? OPENROUTER_BASE_URL}/chat/completions`, {
         method: "POST",
+        signal: AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
         headers: { "content-type": "application/json", authorization: `Bearer ${env.ASSISTANT_LLM_API_KEY ?? env.OPENROUTER_API_KEY}` },
         body: JSON.stringify({ model: openRouterModel, messages: [{ role: "user", content: prompt }], temperature: 0 }),
       });

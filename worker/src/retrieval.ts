@@ -1417,33 +1417,45 @@ async function hydrateCandidates(
   const chunks: RetrievedChunk[] = [];
   const seenDocumentIds = new Set<string>();
 
-  for (const candidate of candidates) {
-    let stored: unknown = candidate.chunk ?? cache?.get(candidate.chunk_id);
-    if (!stored) {
-      try {
-        stored = await env.ASSISTANT_CHUNKS?.get(candidate.chunk_id, { type: "json" });
-        if (stored) {
-          cache?.set(candidate.chunk_id, stored);
-        }
-      } catch {
-        stored = null;
-      }
-    }
-    const chunk = toRetrievedChunk(stored, candidate.score);
-    if (chunk) {
-      if (distinctDocuments && seenDocumentIds.has(chunk.doc_id)) {
+  // KV reads dominate this phase, so each window loads in parallel. Ranking order is kept.
+  for (let offset = 0; offset < candidates.length && chunks.length < limit; offset += limit) {
+    const window = candidates.slice(offset, offset + limit);
+    const storedChunks = await Promise.all(window.map((candidate) => loadCandidateChunk(env, candidate, cache)));
+    for (const [index, candidate] of window.entries()) {
+      const chunk = toRetrievedChunk(storedChunks[index], candidate.score);
+      if (!chunk || (distinctDocuments && seenDocumentIds.has(chunk.doc_id))) {
         continue;
       }
       seenDocumentIds.add(chunk.doc_id);
       chunks.push(chunk);
-    }
-    if (chunks.length >= limit) {
-      break;
+      if (chunks.length >= limit) {
+        break;
+      }
     }
   }
 
   cpu?.addWallPhase?.(phaseName, performance.now() - startedAt);
   return chunks;
+}
+
+async function loadCandidateChunk(
+  env: Env,
+  candidate: RetrievalCandidate,
+  cache?: Map<string, unknown>,
+): Promise<unknown> {
+  const known = candidate.chunk ?? cache?.get(candidate.chunk_id);
+  if (known) {
+    return known;
+  }
+  try {
+    const stored = await env.ASSISTANT_CHUNKS?.get(candidate.chunk_id, { type: "json" });
+    if (stored) {
+      cache?.set(candidate.chunk_id, stored);
+    }
+    return stored;
+  } catch {
+    return null;
+  }
 }
 
 function toRetrievedChunk(value: unknown, score: number): RetrievedChunk | null {

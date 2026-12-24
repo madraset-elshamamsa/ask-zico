@@ -10,6 +10,8 @@ tags and separately versions its HTTP contract.
 - Advanced the HTTP contract to v1.1 with `detected_language` and `answer_language`.
 - Added translation observability, an additive D1 migration, an AR/EN example client, and
   25 bilingual retrieval-parity evaluation pairs.
+- Loaded evidence chunks in parallel, added a 10-second limit to each model call, and stopped
+  treating Latin-keyed Coptic letters quoted from a source as a wrong-language answer.
 
 ## 1.0.0-rc.4 — 2026-08-09
 

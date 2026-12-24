@@ -2,6 +2,16 @@ import { describe, expect, test } from "vitest";
 import { detectMessageLanguage, isMeaningfullyArabic, translateEnglishRetrievalQuery } from "../src/language";
 import type { Env } from "../src/types";
 
+describe("isMeaningfullyArabic with source text", () => {
+  const answer = "المثال الأول يستخدم الرموز 5 s g h q فقط، والمثال الثاني يستخدم y z d j فقط";
+  test("ignores Latin-keyed Coptic letters copied from the source", () => {
+    expect(isMeaningfullyArabic(answer)).toBe(false);
+    expect(isMeaningfullyArabic(answer, "رموز المثال: s g h q ثم y z d j")).toBe(true);
+  });
+  test("still rejects an English answer to an Arabic question", () =>
+    expect(isMeaningfullyArabic("These symbols appear in the first example.", "رموز المثال: s g h q")).toBe(false));
+});
+
 describe("detectMessageLanguage", () => {
   test("classifies Arabic-script messages as Arabic", () => expect(detectMessageLanguage("ما معنى الطريق الداخلي؟")).toBe("ar"));
   test("classifies Latin-script messages as English", () => expect(detectMessageLanguage("What does the inner path mean?")).toBe("en"));
