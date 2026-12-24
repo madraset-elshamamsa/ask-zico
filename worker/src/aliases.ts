@@ -33,25 +33,26 @@ function contextualAliases(
   }));
 }
 
+// Compiled once: this runs for every text field of every record scored in a search.
+const ALIAS_RULES = SEARCH_ALIASES.flatMap(({ canonical, variants }) =>
+  variants.map((variant) => {
+    const words = variant.trim().split(/\s+/);
+    return {
+      firstWord: words[0],
+      pattern: new RegExp(`(^|\\s)${words.map(escapeRegExp).join("\\s+")}(?=\\s|$)`, "gu"),
+      replacement: `$1${canonical}`,
+    };
+  })
+);
+
 export function applySearchAliases(input: string): string {
   let value = input;
 
-  for (const alias of SEARCH_ALIASES) {
-    for (const variant of alias.variants) {
-      value = replaceWholeSearchPhrase(value, variant, alias.canonical);
-    }
+  for (const { firstWord, pattern, replacement } of ALIAS_RULES) {
+    if (value.includes(firstWord)) value = value.replace(pattern, replacement);
   }
 
   return value;
-}
-
-function replaceWholeSearchPhrase(input: string, phrase: string, replacement: string): string {
-  const escaped = phrase
-    .trim()
-    .split(/\s+/)
-    .map(escapeRegExp)
-    .join("\\s+");
-  return input.replace(new RegExp(`(^|\\s)${escaped}(?=\\s|$)`, "gu"), `$1${replacement}`);
 }
 
 function escapeRegExp(value: string): string {
