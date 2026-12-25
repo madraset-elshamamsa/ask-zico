@@ -15,6 +15,8 @@ tags and separately versions its HTTP contract.
 - Stopped repeating text normalization and alias matching while scoring keyword results.
 - Matched hymn names by sound, so a name spelled by ear still finds its page.
 - Added optional site-owned replies for whole messages such as greetings, read from KV.
+- Added an optional clarifying question for short Arabic questions with words the library does
+  not contain, in place of a guessed answer.
 - Added 40 bilingual question pairs with pass limits, a baseline result for the live Worker,
   and a tool for run-once holdout evaluations.
 

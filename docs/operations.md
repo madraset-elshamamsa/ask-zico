@@ -34,6 +34,13 @@ the `ASSISTANT_CHUNKS` namespace under `replies:fixed`. Each entry needs `id`, `
 `title_en`. Spelling and punctuation are normalized, but a phrase never matches part of a
 longer question. In query events these replies have `retrieval_mode` set to `fixed_reply`.
 
+Set `ASSISTANT_CLARIFY_ENABLED` to `true` to have the assistant ask what the visitor means when
+an Arabic question of up to three words contains words found neither in `lexical:metadata` nor
+in the retrieved pages. If most of its words are unfamiliar, the model is not called; otherwise
+the question replaces the standard message only when the model finds no answer. These count
+toward the daily quota, and that first case is recorded in query events as
+`unfamiliar_words` in `answer_failure_reason`.
+
 For incidents, set `ASSISTANT_FALLBACK_ONLY_MODE` to `true` in the deployed environment,
 verify `/health`, and test the trusted proxy. Roll back with a previously reviewed Worker
 version through Cloudflare; do not change a consuming website's pin to an unreviewed commit.
