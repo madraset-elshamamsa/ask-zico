@@ -14,7 +14,7 @@ export type AssistantTranslationDebug = AssistantTranslationMetadata & {
 };
 
 export type Confidence = "retrieval_only" | "low" | "medium" | "high";
-export type RetrievalMode = "controlled_hybrid" | "controlled_vector" | "controlled_lexical";
+export type RetrievalMode = "controlled_hybrid" | "controlled_vector" | "controlled_lexical" | "fixed_reply";
 
 export type AssistantFollowUpContext = {
   parent_message_id: string;
@@ -268,7 +268,8 @@ export type AssistantAnswerFailureReason =
   | "incomplete_answer"
   | "wrong_answer_language"
   | "no_valid_citations"
-  | "not_found_in_context";
+  | "not_found_in_context"
+  | "unfamiliar_words";
 
 export type AssistantModelProvider = "gemini" | "openrouter";
 
@@ -306,6 +307,10 @@ export type AssistantAnswerDebug =
     batch_attempts?: number;
     provider_fallback_reason?: string;
     provider_attempts?: AssistantProviderAttempt[];
+  }
+  | {
+    mode: "fixed_reply";
+    reply_id: string;
   }
   | {
     mode: "fallback";
@@ -460,6 +465,8 @@ export type Env = AssistantAccessEnv &
     ASSISTANT_ABOUT_ENABLED?: string;
     ASSISTANT_CARTOON_ENABLED?: string;
     ASSISTANT_SENEKSAR_ENABLED?: string;
+    ASSISTANT_FIXED_REPLIES_ENABLED?: string;
+    ASSISTANT_CLARIFY_ENABLED?: string;
     RETRIEVAL_TOP_K?: string;
     RETRIEVAL_CANDIDATE_K?: string;
     ASSISTANT_AI?: AssistantAiBinding;

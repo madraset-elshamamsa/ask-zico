@@ -128,9 +128,11 @@ export function createFallbackAnswerResponse(
 export function createGroundedAnswerResponse(
   input: RetrievalOnlyResponseInput & {
     groundedAnswer: ValidatedGroundedAnswer;
+    /** Pages offered by a clarifying question, in place of the pages the search found. */
+    suggestedPages?: Array<{ title: string; url: string }>;
   },
 ): AssistantMessageResponse {
-  const handoffSourceChunks = handoffSourceChunksFor(input);
+  const handoffSourceChunks = input.suggestedPages ? [] : handoffSourceChunksFor(input);
   const citedChunks = input.chunks.filter((chunk) =>
     input.groundedAnswer.cited_chunk_ids.includes(chunk.chunk_id),
   );
@@ -148,10 +150,10 @@ export function createGroundedAnswerResponse(
     conversation_id: input.conversationId,
     answer: input.groundedAnswer.answer,
     citations,
-    suggested_actions: uniqueByUrl(actionChunks).map((chunk) => ({
+    suggested_actions: (input.suggestedPages ?? uniqueByUrl(actionChunks)).map((page) => ({
       type: "navigate_to_url",
-      label: chunk.title,
-      url: chunk.url,
+      label: page.title,
+      url: page.url,
     })),
     confidence: input.groundedAnswer.confidence,
     detected_language: input.detectedLanguage ?? "ar",

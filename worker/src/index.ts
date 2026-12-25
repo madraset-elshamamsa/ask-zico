@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { createClarifyAnswer, findUnfamiliarWords } from "./clarify";
+import { createFixedReplyResponse, findFixedReply } from "./fixed-replies";
 import { normalizeArabicForSearch } from "./arabic";
 import { detectMessageLanguage, hasSubstantiveEnglish, translateEnglishRetrievalQuery } from "./language";
-import { createGroundedAnswer, createHandoffAnswer } from "./answer";
+import { createGroundedAnswer, createHandoffAnswer, type GroundedAnswerResult } from "./answer";
 import {
   checkAssistantEconomicsGate,
   estimateModelCostUsd,
@@ -169,6 +171,30 @@ app.post("/api/assistant/message", async (c) => {
       answer_language: "ar" as const,
       ...(access.role === "eval" ? { debug: internalResponse.debug } : {}),
     }, 400);
+  }
+
+  // Before the quota check: these replies cost no search and no model call.
+  const fixedReply = request.retrieval_only || request.follow_up
+    ? null
+    : await findFixedReply(c.env, request.message);
+  if (fixedReply) {
+    const response = createFixedReplyResponse({
+      conversationId: request.conversation_id,
+      query: request.message,
+      reply: fixedReply,
+      detectedLanguage,
+      answerLanguage,
+    });
+    finalizeResponseCpu(response, cpu);
+    await scheduleAssistantQueryEvent(c, {
+      request,
+      response,
+      normalizedQuery: normalizeArabicForSearch(request.message),
+      chunks: [],
+      startedAt,
+      workerCpu: snapshotCpu(cpu),
+    });
+    return c.json(response);
   }
 
   if (access.role === "eval" || !request.retrieval_only) {
@@ -351,12 +377,17 @@ app.post("/api/assistant/message", async (c) => {
     return c.json(response);
   }
 
-  const answerResult = await createGroundedAnswer(modelEnvForCaller(c.env, access.role), {
-    query: request.message,
-    chunks,
-    followUp: request.follow_up,
-    answerLanguage,
-  });
+  const unfamiliar = request.follow_up || detectedLanguage !== "ar"
+    ? null
+    : await findUnfamiliarWords(c.env, request.message, chunks);
+  const answerResult: GroundedAnswerResult = unfamiliar?.mostlyUnfamiliar
+    ? { ok: false, reason: "unfamiliar_words", debug: { mode: "handoff", reason: "unfamiliar_words" } }
+    : await createGroundedAnswer(modelEnvForCaller(c.env, access.role), {
+      query: request.message,
+      chunks,
+      followUp: request.follow_up,
+      answerLanguage,
+    });
 
   if (!answerResult.ok && isProviderFailure(answerResult.debug)) {
     const response = cpu.measure("response_build", () => createFallbackAnswerResponse({
@@ -396,7 +427,10 @@ app.post("/api/assistant/message", async (c) => {
     return c.json(response);
   }
 
-  const groundedAnswer = answerResult.ok ? answerResult.answer : createHandoffAnswer(answerLanguage);
+  const clarify = answerResult.ok ? null : unfamiliar;
+  const groundedAnswer = answerResult.ok
+    ? answerResult.answer
+    : clarify ? createClarifyAnswer(clarify) : createHandoffAnswer(answerLanguage);
 
   const response = cpu.measure("response_build", () => createGroundedAnswerResponse({
     conversationId: request.conversation_id,
@@ -404,6 +438,7 @@ app.post("/api/assistant/message", async (c) => {
     normalizedQuery: responseNormalizedQuery,
     chunks,
     groundedAnswer,
+    suggestedPages: clarify?.suggestions,
     answerDebug: answerResult.debug,
     quota: quotaAfterQuotaConsumption(undefined),
     includeFullRetrievedChunks: request.debug === true,
