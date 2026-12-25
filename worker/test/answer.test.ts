@@ -87,6 +87,7 @@ describe("validateModelAnswer", () => {
 
 describe("createGroundedAnswer", () => {
   test("moves to the next model when a call times out", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
     const signals: unknown[] = [];
     const result = await createGroundedAnswer({
       ASSISTANT_GEMINI_API_KEY: "gemini-key",
@@ -104,6 +105,9 @@ describe("createGroundedAnswer", () => {
     expect(result).toMatchObject({ ok: true, debug: { model_name: "gemini-works" } });
     expect(signals).toHaveLength(2);
     expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
+    // The first model gives way sooner because another one is left.
+    expect(timeout.mock.calls).toEqual([[5_000], [10_000]]);
+    timeout.mockRestore();
   });
 
   test.each([
