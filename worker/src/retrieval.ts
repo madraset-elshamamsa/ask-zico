@@ -9,6 +9,7 @@ import type {
 import { routeRetrievalDomains } from "./domain-router";
 import { normalizeArabicForSearch } from "./arabic";
 import type { SemanticDomain } from "./domain-router";
+import { findHymnsBySound } from "./hymn-sound";
 import { relativeSeneksarDateKey } from "./seneksar-date";
 
 type RetrievalCandidate = {
@@ -50,6 +51,7 @@ const LEXICAL_LOW_VECTOR_SCORE_THRESHOLD = 0.65;
 const LEXICAL_STRONG_SCORE_THRESHOLD = 30;
 const METADATA_STRONG_SCORE_THRESHOLD = 65;
 const METADATA_WEAK_SCORE_THRESHOLD = 8;
+const HYMN_SOUND_MATCH_SCORE = 90;
 const METADATA_LEXICAL_KEY = "lexical:metadata";
 const DEFAULT_LEXICAL_CORPUS_KEYS = ["lexical:wa3zat"];
 const OPTIONAL_SOURCE_LIBRARIES = ["about", "aqwal", "cartoon", "coptic", "seneksar"] as const;
@@ -738,6 +740,11 @@ function semanticDomainField(source: LexicalRecord): SemanticDomain | undefined 
     : undefined;
 }
 
+// Reflections ("ta2amolat") are named after the hymns they explain.
+function isHymnRecord(record: LexicalRecord): boolean {
+  return record.source_library === "al7an" || record.source_library === "ta2amolat";
+}
+
 async function retrieveMetadataCandidates(
   env: Env,
   queryFeatures: LexicalQueryFeatures,
@@ -761,8 +768,15 @@ async function retrieveMetadataCandidates(
 
   const startedAt = performance.now();
   const seneksarDateKey = relativeSeneksarDateKey(queryFeatures.normalizedQuery);
-  const candidates = corpus
-    .filter(isLexicalRecord)
+  const records = corpus.filter(isLexicalRecord);
+  const soundMatches = new Set(findHymnsBySound(
+    queryFeatures.normalizedQuery,
+    records.filter(isHymnRecord),
+    () => records
+      .filter((record) => !isHymnRecord(record))
+      .flatMap((record) => [record.title, record.section ?? "", record.summary ?? "", joinedField(record.keywords)]),
+  ));
+  const candidates = records
     .map((chunk) => {
       const identifierScore = scoreMetadataIdentifierMatch(chunk, identifierQuery);
       const dateMatch = Boolean(
@@ -773,8 +787,9 @@ async function retrieveMetadataCandidates(
       return {
         chunk,
         score: Math.max(scoreMetadataChunk(chunk, queryFeatures), identifierScore) +
-          (dateMatch ? 1000 : 0),
-        directMatch: dateMatch || identifierScore > 0,
+          (dateMatch ? 1000 : 0) +
+          (soundMatches.has(chunk) ? HYMN_SOUND_MATCH_SCORE : 0),
+        directMatch: dateMatch || identifierScore > 0 || soundMatches.has(chunk),
       };
     })
     .filter((entry) => entry.score > 0)

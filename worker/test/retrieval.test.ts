@@ -861,6 +861,32 @@ describe("retrieveChunks", () => {
     expect(kvCalls.map((call) => call.key)).not.toContain("lexical:domain:al7an");
   });
 
+  test("finds a hymn whose name is spelled by ear while Al7an is quiet", async () => {
+    const hymn = {
+      doc_id: "al7an:Asomen",
+      chunk_id: "al7an:Asomen:0",
+      title: "أسومين تو كيريو",
+      url: "https://example.test/asomen",
+      source_library: "al7an",
+      semanticDomain: "al7an",
+      text: "نص تجريبي عن اللحن.",
+    };
+    const chunks = await retrieveChunks(
+      {
+        ASSISTANT_AL7AN_ENABLED: "false",
+        ASSISTANT_LEXICAL_KEYS: "lexical:domain",
+        ASSISTANT_VECTORIZE: { query: async () => ({ matches: [] }) },
+        ASSISTANT_CHUNKS: {
+          get: async (key) =>
+            key === "lexical:metadata" ? [hymn] : key === hymn.chunk_id ? hymn : null,
+        },
+      },
+      "اصومين",
+    );
+
+    expect(chunks.map((chunk) => chunk.chunk_id)).toEqual([hymn.chunk_id]);
+  });
+
   test("rejects weak Al7an metadata overlap while Al7an is quiet", async () => {
     const chunks = await retrieveChunks(
       {
