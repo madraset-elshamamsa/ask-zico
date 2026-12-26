@@ -30,7 +30,6 @@ type FallbackReason =
 
 type FallbackMode = "search_only" | "sources_with_search";
 
-const MIN_HANDOFF_SOURCE_SCORE = 0.5;
 const DEFAULT_PUBLIC_SITE_URL = "https://example.com";
 
 function publicSiteUrl(value?: string): string {
@@ -132,25 +131,17 @@ export function createGroundedAnswerResponse(
     suggestedPages?: Array<{ title: string; url: string }>;
   },
 ): AssistantMessageResponse {
-  const handoffSourceChunks = input.suggestedPages ? [] : handoffSourceChunksFor(input);
   const citedChunks = input.chunks.filter((chunk) =>
     input.groundedAnswer.cited_chunk_ids.includes(chunk.chunk_id),
   );
-  const actionChunks = citedChunks.length > 0 ? citedChunks : handoffSourceChunks;
-  const citations = input.groundedAnswer.citations.length > 0
-    ? uniqueCitationsByUrl(input.groundedAnswer.citations)
-    : handoffSourceChunks.map((chunk) => ({
-      title: chunk.title,
-      url: chunk.url,
-      snippet: createSnippet(chunk.text),
-    }));
 
   return {
     message_id: crypto.randomUUID(),
     conversation_id: input.conversationId,
     answer: input.groundedAnswer.answer,
-    citations,
-    suggested_actions: (input.suggestedPages ?? uniqueByUrl(actionChunks)).map((page) => ({
+    // A reply without an answer cites nothing: the pages the search found did not answer it.
+    citations: uniqueCitationsByUrl(input.groundedAnswer.citations),
+    suggested_actions: (input.suggestedPages ?? uniqueByUrl(citedChunks)).map((page) => ({
       type: "navigate_to_url",
       label: page.title,
       url: page.url,
@@ -168,16 +159,6 @@ export function createGroundedAnswerResponse(
       translation: input.translationDebug,
     },
   };
-}
-
-function handoffSourceChunksFor(
-  input: RetrievalOnlyResponseInput & { groundedAnswer: ValidatedGroundedAnswer },
-): RetrievedChunk[] {
-  if (input.answerDebug?.mode !== "handoff" || input.groundedAnswer.cited_chunk_ids.length > 0) {
-    return [];
-  }
-
-  return uniqueByUrl(input.chunks.filter((chunk) => chunk.score >= MIN_HANDOFF_SOURCE_SCORE));
 }
 
 function responseChunks(

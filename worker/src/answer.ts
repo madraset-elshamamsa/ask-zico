@@ -87,9 +87,9 @@ const INCOMPLETE_ANSWER_ENDINGS = new Set([
 ]);
 const INCOMPLETE_ANSWER_TRAILING_PATTERN = /(?:[,;:،؛:]|\.\.\.|…|\-)$/;
 const HANDOFF_MESSAGE =
-  "مش لاقي في المصادر المتاحة إجابة مؤكدة على السؤال ده. الأفضل تراجع صفحة المصدر أو تسأل خادم مختص عشان المعلومة تكون دقيقة.";
+  "مش لاقي في المصادر المتاحة إجابة مؤكدة على السؤال ده. الأفضل تسأل خادم مختص عشان المعلومة تكون دقيقة.";
 const ENGLISH_HANDOFF_MESSAGE =
-  "I couldn't find a confirmed answer in the available sources. Please review the source page or ask a knowledgeable servant so the information stays accurate.";
+  "I couldn't find a confirmed answer in the available sources. Please ask a knowledgeable servant so the information stays accurate.";
 
 type GroundedAnswerInput = {
   query: string;

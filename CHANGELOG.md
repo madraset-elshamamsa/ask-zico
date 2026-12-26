@@ -17,7 +17,9 @@ tags and separately versions its HTTP contract.
 - Added optional site-owned replies for whole messages such as greetings, read from KV.
 - Added an optional clarifying question for short Arabic questions with words the library does
   not contain, in place of a guessed answer.
-- Moved to the next answer model after 5 seconds instead of 10 when another one is left.
+- Moved to the next answer or translation model after 5 seconds instead of 10 when another one
+  is left.
+- Stopped listing the pages a search found as sources when the assistant has no answer.
 - Added 40 bilingual question pairs with pass limits, a baseline result for the live Worker,
   and a tool for run-once holdout evaluations.
 

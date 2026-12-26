@@ -351,20 +351,8 @@ describe("assistant worker", () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as AssistantMessageResponse;
     expect(body.confidence).toBe("low");
-    expect(body.citations).toEqual([
-      {
-        title: "الطريق الداخلي",
-        url: "https://madraset-elshamamsa.com/articles/wa3zat/ElTariqElDa5ely.php",
-        snippet: "حلّ مشاكل الحياة بالنسبة للإنسان بيكون من الداخل، والطريق الداخلي يبدأ من القلب.",
-      },
-    ]);
-    expect(body.suggested_actions).toEqual([
-      {
-        type: "navigate_to_url",
-        label: "الطريق الداخلي",
-        url: "https://madraset-elshamamsa.com/articles/wa3zat/ElTariqElDa5ely.php",
-      },
-    ]);
+    expect(body.citations).toEqual([]);
+    expect(body.suggested_actions).toEqual([]);
     expect(body.debug?.answer).toEqual({
       mode: "handoff",
       reason: "no_valid_citations",
