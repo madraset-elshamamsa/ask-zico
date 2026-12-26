@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { detectMessageLanguage, isMeaningfullyArabic, translateEnglishRetrievalQuery } from "../src/language";
 import type { Env } from "../src/types";
 
@@ -54,6 +54,23 @@ describe("detectMessageLanguage", () => {
       },
     } as Env);
     expect(result).toMatchObject({ ok: true, query: "ما هو الطريق الداخلي؟", provider: "gemini", estimatedModelCostUsd: 0.001 });
+  });
+
+  test("moves to the backup translator when the first call times out", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const result = await translateEnglishRetrievalQuery("What is the inner path?", {
+      ASSISTANT_GEMINI_API_KEY: "gemini-key",
+      ASSISTANT_LLM_API_KEY: "backup-key",
+      ASSISTANT_LLM_FETCH: async (url) => {
+        if (String(url).includes("generateContent")) throw new DOMException("timed out", "TimeoutError");
+        return Response.json({ choices: [{ message: { content: "ما هو الطريق الداخلي؟" } }] });
+      },
+    } as Env);
+
+    expect(result).toMatchObject({ ok: true, provider: "openrouter" });
+    // The first model gives way sooner because a backup is configured.
+    expect(timeout.mock.calls).toEqual([[5_000], [10_000]]);
+    timeout.mockRestore();
   });
 
   test("asks the translator to preserve source terms and add canonical Arabic aliases without extra details", async () => {

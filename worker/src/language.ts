@@ -132,10 +132,11 @@ export async function translateEnglishRetrievalQuery(query: string, env: Env): P
   }
 
   const geminiModel = env.ASSISTANT_GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
+  const hasBackup = Boolean(env.ASSISTANT_LLM_API_KEY || env.OPENROUTER_API_KEY);
   try {
       const response = await fetchImpl(`${env.ASSISTANT_GEMINI_BASE_URL ?? GEMINI_BASE_URL}/models/${geminiModel}:generateContent?key=${encodeURIComponent(env.ASSISTANT_GEMINI_API_KEY)}`, {
         method: "POST",
-        signal: AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
+        signal: AbortSignal.timeout(hasBackup ? MODEL_CALL_TIMEOUT_WITH_BACKUP_MS : MODEL_CALL_TIMEOUT_MS),
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0 } }),
       });
@@ -156,7 +157,7 @@ export async function translateEnglishRetrievalQuery(query: string, env: Env): P
     providerAttempts.push({ provider: "gemini", model: geminiModel, ok: false, operation: "translation", reason: "llm_fetch_error" });
   }
 
-  if (env.ASSISTANT_LLM_API_KEY || env.OPENROUTER_API_KEY) {
+  if (hasBackup) {
     const openRouterModel = env.ASSISTANT_CHAT_MODEL ?? env.ASSISTANT_OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL;
     try {
       const response = await fetchImpl(`${env.ASSISTANT_LLM_BASE_URL ?? OPENROUTER_BASE_URL}/chat/completions`, {
