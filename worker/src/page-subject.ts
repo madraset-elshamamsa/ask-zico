@@ -3,6 +3,7 @@ import type { AssistantMessageRequest, Env, RetrievedChunk } from "./types";
 
 const METADATA_KEY = "lexical:metadata";
 const MAX_PAGE_CHUNKS = 3;
+const PAGE_PARAMETERS = ["id", "q"];
 
 /**
  * Loads the page a question is about, for questions asked from that page ("What does it
@@ -31,13 +32,16 @@ export async function loadSubjectPageChunks(
   }
 }
 
-/** Path and query without the host, so that a preview copy of the site matches too. */
+/**
+ * Path without the host, so that a preview copy of the site matches too, plus the query
+ * parameters that pick the page: `id` for a verse, `q` for a day of the Seneksar.
+ */
 function pageKey(value: unknown): string | null {
   if (typeof value !== "string") return null;
   try {
     const { pathname, searchParams } = new URL(value);
-    const id = searchParams.get("id");
-    return decodeURIComponent(pathname).toLowerCase() + (id ? `?id=${id}` : "");
+    const query = PAGE_PARAMETERS.map((name) => `${name}=${searchParams.get(name) ?? ""}`).join("&");
+    return `${decodeURIComponent(pathname).toLowerCase()}?${query}`;
   } catch {
     return null;
   }

@@ -22,6 +22,11 @@ describe("loadSubjectPageChunks", () => {
   test("matches the page on another host and ignores tracking parameters", async () =>
     expect(await loadSubjectPageChunks(envWith(pages), { url: "https://preview.test/verse.php?id=7&utm_source=x#top", is_subject: true }, [])).toHaveLength(3));
 
+  test("tells apart pages that differ only in the day they show", async () => {
+    const days = [1, 2].map((day) => record(`page:${day}`, `https://example.test/Seneksar.php?q=${day}`));
+    expect(ids(await loadSubjectPageChunks(envWith(days), { url: "https://example.test/Seneksar.php?q=2", is_subject: true }, []))).toEqual(["page:2"]);
+  });
+
   test.each([undefined, { url }, { url: "not a url", is_subject: true }])("reads nothing for %j", async (context) => {
     const get = vi.fn(async () => pages);
     expect(await loadSubjectPageChunks({ ASSISTANT_CHUNKS: { get } }, context, [])).toEqual([]);
