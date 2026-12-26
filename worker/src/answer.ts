@@ -1,6 +1,6 @@
 import { buildAnswerContext, parseAnswerContextOptions } from "./answer-context";
 import { estimateModelCostUsd } from "./economics";
-import { isMeaningfullyArabic, isMeaningfullyEnglish, MODEL_CALL_TIMEOUT_MS } from "./language";
+import { isMeaningfullyArabic, isMeaningfullyEnglish, MODEL_CALL_TIMEOUT_MS, MODEL_CALL_TIMEOUT_WITH_BACKUP_MS } from "./language";
 import { reserveGeminiModelQuota, reserveOpenRouterQuota } from "./model-quota";
 import type { AnswerContext } from "./answer-context";
 import type {
@@ -425,7 +425,9 @@ async function callGeminiProvider(input: {
         `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: "POST",
-          signal: AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
+          signal: AbortSignal.timeout(
+            attempt < staticModels.length ? MODEL_CALL_TIMEOUT_WITH_BACKUP_MS : MODEL_CALL_TIMEOUT_MS,
+          ),
           headers: {
             "content-type": "application/json",
           },

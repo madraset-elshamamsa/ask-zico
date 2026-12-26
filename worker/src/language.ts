@@ -30,6 +30,8 @@ const NON_ENGLISH_LATIN_MARKERS = new Set([
 ]);
 // A hung provider call must not hold the visitor's request open.
 export const MODEL_CALL_TIMEOUT_MS = 10_000;
+// While another model can still answer, waiting out the full limit only delays the visitor.
+export const MODEL_CALL_TIMEOUT_WITH_BACKUP_MS = 5_000;
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
