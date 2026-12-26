@@ -68,8 +68,7 @@ describe("detectMessageLanguage", () => {
     } as Env);
 
     expect(result).toMatchObject({ ok: true, provider: "openrouter" });
-    // The first model gives way sooner because a backup is configured.
-    expect(timeout.mock.calls).toEqual([[5_000], [10_000]]);
+    expect(timeout.mock.calls).toEqual([[10_000], [10_000]]);
     timeout.mockRestore();
   });
 
