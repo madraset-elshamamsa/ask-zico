@@ -53,6 +53,7 @@ export function parseAssistantMessageRequest(value: unknown): AssistantMessageRe
             typeof candidate.page_context.title === "string"
               ? candidate.page_context.title
               : undefined,
+          is_subject: candidate.page_context.is_subject === true ? true : undefined,
         }
         : undefined,
     locale: candidate.locale === "ar" || candidate.locale === "en" ? candidate.locale : undefined,

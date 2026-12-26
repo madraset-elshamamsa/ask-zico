@@ -38,6 +38,8 @@ export type AssistantMessageRequest = {
   page_context?: {
     url?: string;
     title?: string;
+    /** The visitor is asking about this page, not only writing from it. */
+    is_subject?: boolean;
   };
   locale?: SupportedLanguage;
   retrieval_only?: boolean;
