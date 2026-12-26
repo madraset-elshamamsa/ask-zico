@@ -22,6 +22,7 @@ tags and separately versions its HTTP contract.
 - Stopped listing the pages a search found as sources when the assistant has no answer.
 - Added an optional `is_subject` flag to `page_context`, so a question asked from a page is
   answered from that page first.
+- Matched Coptic words in search with or without the strokes above their letters.
 - Added 40 bilingual question pairs with pass limits, a baseline result for the live Worker,
   and a tool for run-once holdout evaluations.
 
