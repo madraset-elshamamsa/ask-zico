@@ -27,6 +27,7 @@ tags and separately versions its HTTP contract.
 - Kept the line breaks of a source page in what the answer model reads, so separate list items
   no longer run together.
 - Matched definite plurals ending in ون and ين as the same word, such as الموعوظون and الموعوظين.
+- Stopped refusing a finished answer because its last quoted word also appears in cut-off answers.
 - Added 40 bilingual question pairs with pass limits, a baseline result for the live Worker,
   and a tool for run-once holdout evaluations.
 
