@@ -114,7 +114,8 @@ export function buildAnswerContext(input: {
 }
 
 function extractFocusedExcerpt(text: string, query: string, maxChars: number): string {
-  const cleaned = text.trim().replace(/\s+/g, " ");
+  // Line breaks stay: they keep list items and table rows from running into one sentence.
+  const cleaned = text.trim().replace(/[^\S\n]+/g, " ").replace(/\s*\n\s*/g, "\n");
   if (cleaned.length <= maxChars) {
     return cleaned;
   }

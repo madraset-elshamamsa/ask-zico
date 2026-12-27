@@ -23,6 +23,9 @@ tags and separately versions its HTTP contract.
   answered from that page first.
 - Matched Coptic words in search with or without the strokes above their letters.
 - Named the Arabic for a few church terms in the translation instructions.
+- Pointed visitors to a hymn's page for its recording and the PDF of its words.
+- Kept the line breaks of a source page in what the answer model reads, so separate list items
+  no longer run together.
 - Added 40 bilingual question pairs with pass limits, a baseline result for the live Worker,
   and a tool for run-once holdout evaluations.
 

@@ -131,6 +131,18 @@ describe("createGroundedAnswer", () => {
     expect(result).toMatchObject({ ok: false, reason: "wrong_answer_language", debug: { reason: "wrong_answer_language" } });
   });
 
+  test.each([["hymn", true], ["article", false]])("mentions the recording and PDF only for hymn pages: %s", async (content_type, expected) => {
+    let request = "";
+    await createGroundedAnswer({
+      ASSISTANT_LLM_API_KEY: "key",
+      ASSISTANT_LLM_FETCH: async (_url, init) => {
+        request = String(init?.body);
+        return new Response("{}");
+      },
+    } as Env, { query: "Where can I hear it?", chunks: chunks.map((chunk) => ({ ...chunk, content_type })), answerLanguage: "en" });
+    expect(request.includes("has no recording or no PDF")).toBe(expected);
+  });
+
   test("asks for an English grounded answer while preserving Arabic source terms", async () => {
     let systemPrompt = "";
     const result = await createGroundedAnswer({

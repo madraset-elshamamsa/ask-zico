@@ -712,7 +712,7 @@ function createGeminiGenerateContentRequest(
     systemInstruction: {
       parts: [
         {
-          text: createSystemPrompt(retryReason, answerContext.compact, input.answerLanguage),
+          text: createSystemPrompt(retryReason, answerContext, input.answerLanguage),
         },
       ],
     },
@@ -880,7 +880,7 @@ function createChatCompletionRequest(
     messages: [
       {
         role: "system",
-        content: createSystemPrompt(retryReason, answerContext.compact, input.answerLanguage),
+        content: createSystemPrompt(retryReason, answerContext, input.answerLanguage),
       },
       {
         role: "user",
@@ -933,7 +933,7 @@ function createChatCompletionRequest(
   return request;
 }
 
-function createSystemPrompt(retryReason: AssistantAnswerFailureReason | null, compactContext = false, answerLanguage: SupportedLanguage = "ar"): string {
+function createSystemPrompt(retryReason: AssistantAnswerFailureReason | null, answerContext: AnswerContext, answerLanguage: SupportedLanguage = "ar"): string {
   const lines = [
     "You are Ask Zico, a citation-bound assistant for the configured knowledge library.",
     "Answer only from the provided chunks. If the chunks do not explicitly support the answer, return status NOT_FOUND_IN_BATCH, an empty answer, low confidence, and no cited_chunk_ids.",
@@ -948,12 +948,18 @@ function createSystemPrompt(retryReason: AssistantAnswerFailureReason | null, co
     "Do not confuse remedies, protections, or safeguards with the thing the user asks to identify. For questions like 'what are X?', answer what X are first, then mention remedies only if directly asked or needed.",
     "If follow_up is provided, use the previous user message and previous assistant answer only to understand what the current short question refers to. The final answer must still be supported by the provided chunks, and cited_chunk_ids must still come from the provided chunks.",
     "Return cited_chunk_ids only. Do not return citation objects, titles, URLs, snippets, or prose outside the JSON object.",
-    compactContext
+    answerContext.compact
       ? "The chunks use compact evidence IDs. Every cited_chunk_ids value must return evidence IDs like C1, C2, or C3 from the provided chunks and must directly support the answer."
       : "Every cited_chunk_ids value must exactly match a chunk_id from the provided chunks and must directly support the answer.",
     "Return status ANSWERED only when the provided chunks directly support the answer.",
     "Return only JSON matching the requested schema.",
   ];
+
+  if (answerContext.modelChunks.some((chunk) => chunk.content_type === "hymn")) {
+    lines.push(
+      "Every hymn chunk comes from a page that also has an audio recording and a downloadable PDF of the words. The chunk text does not mention them, but this counts as support: when the user asks to listen to a hymn or for its words or PDF, say it is on that hymn's page and cite its chunk. Never say that a hymn has no recording or no PDF. Do not mention them when the user asks for neither.",
+    );
+  }
 
   if (retryReason === "invalid_json") {
     lines.push(
