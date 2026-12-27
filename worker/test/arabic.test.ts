@@ -12,6 +12,12 @@ describe("normalizeArabicForSearch", () => {
     expect(normalizeArabicForSearch("Ⲡ\u0300ϭⲟⲓⲥ Ⲓⲏ\u0305ⲥ\u0305")).toBe("Ⲡϭⲟⲓⲥ Ⲓⲏⲥ");
   });
 
+  test("reads both case forms of a definite plural as one word", () => {
+    expect(normalizeArabicForSearch("من هم الموعوظون؟")).toBe(normalizeArabicForSearch("من هم الموعوظين؟"));
+    expect(normalizeArabicForSearch("والمسيحيون")).toBe("والمسيحيين");
+    expect(normalizeArabicForSearch("القانون والزيتون وهارون")).toBe("القانون والزيتون وهارون");
+  });
+
   test("collapses whitespace and punctuation into searchable spacing", () => {
     expect(normalizeArabicForSearch("  آباؤنا...  في   السَّماء! ")).toBe(
       "اباونا في السماء",
