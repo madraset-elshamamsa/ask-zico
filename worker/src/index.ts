@@ -27,6 +27,7 @@ import {
   storeAssistantQueryEvent,
 } from "./observability";
 import { parseAssistantMessageRequest } from "./request";
+import { loadSubjectPageChunks } from "./page-subject";
 import { inspectAssistantQuota, reserveAssistantQuota } from "./quota-reservation";
 import { debugRetrieveChunks, hydrateChunksByIds, retrieveChunks } from "./retrieval";
 import {
@@ -297,7 +298,10 @@ app.post("/api/assistant/message", async (c) => {
       await hydrateChunksByIds(c.env, request.follow_up.previous_cited_chunk_ids),
       retrievedChunks,
     )
-    : retrievedChunks;
+    : mergeChunks(
+      await loadSubjectPageChunks(c.env, request.page_context, retrievedChunks),
+      retrievedChunks,
+    );
   if (request.retrieval_only) {
     const response = cpu.measure("response_build", () => createRetrievalOnlyResponse({
       conversationId: request.conversation_id,

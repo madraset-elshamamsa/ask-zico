@@ -155,6 +155,9 @@ components:
       properties:
         url: { type: string }
         title: { type: string }
+        is_subject:
+          type: boolean
+          description: Set to true when the visitor asks about this page, so that its content is searched first.
     FollowUpContext:
       type: object
       additionalProperties: false

@@ -8,6 +8,10 @@ describe("normalizeArabicForSearch", () => {
     );
   });
 
+  test("ignores the strokes above Coptic letters", () => {
+    expect(normalizeArabicForSearch("Ⲡ\u0300ϭⲟⲓⲥ Ⲓⲏ\u0305ⲥ\u0305")).toBe("Ⲡϭⲟⲓⲥ Ⲓⲏⲥ");
+  });
+
   test("collapses whitespace and punctuation into searchable spacing", () => {
     expect(normalizeArabicForSearch("  آباؤنا...  في   السَّماء! ")).toBe(
       "اباونا في السماء",
