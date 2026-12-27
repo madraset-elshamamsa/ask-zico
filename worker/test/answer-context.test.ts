@@ -149,6 +149,16 @@ describe("buildAnswerContext", () => {
     expect(context.debug?.model_context_chars).toBeLessThan(chunks[0].text.length + chunks[1].text.length);
   });
 
+  test("keeps list items on separate lines", () => {
+    const context = buildAnswerContext({
+      env: { ASSISTANT_COMPACT_CONTEXT_ENABLED: "true" },
+      query: "service",
+      chunks: [{ ...chunks[1], text: "Each prayer has  a reading \n\n At the end there is a blessing" }],
+    });
+
+    expect(context.modelChunks[0]).toMatchObject({ excerpt: "Each prayer has a reading\nAt the end there is a blessing" });
+  });
+
   test("can build compact context from a selected batch while preserving evidence order", () => {
     const context = buildAnswerContext({
       env: {
