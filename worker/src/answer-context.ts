@@ -49,9 +49,11 @@ export function compactContextEnabled(env: Env): boolean {
   return env.ASSISTANT_COMPACT_CONTEXT_ENABLED === "true";
 }
 
-export function parseAnswerContextOptions(env: Env): AnswerContextOptions {
+/** `addedChunks` makes room for chunks that were added to the search results. */
+export function parseAnswerContextOptions(env: Env, addedChunks = 0): AnswerContextOptions {
+  const topK = parseBoundedInt(env.ASSISTANT_CONTEXT_TOP_K, DEFAULT_CONTEXT_TOP_K, MIN_CONTEXT_TOP_K, MAX_CONTEXT_TOP_K);
   return {
-    topK: parseBoundedInt(env.ASSISTANT_CONTEXT_TOP_K, DEFAULT_CONTEXT_TOP_K, MIN_CONTEXT_TOP_K, MAX_CONTEXT_TOP_K),
+    topK: Math.min(topK + addedChunks, MAX_CONTEXT_TOP_K),
     excerptChars: parseBoundedInt(
       env.ASSISTANT_CONTEXT_EXCERPT_CHARS,
       DEFAULT_EXCERPT_CHARS,
@@ -66,6 +68,7 @@ export function buildAnswerContext(input: {
   query: string;
   chunks: RetrievedChunk[];
   selectedChunks?: RetrievedChunk[];
+  addedChunks?: number;
 }): AnswerContext {
   const sourceChunks = input.selectedChunks ?? input.chunks;
 
@@ -84,7 +87,7 @@ export function buildAnswerContext(input: {
     };
   }
 
-  const options = parseAnswerContextOptions(input.env);
+  const options = parseAnswerContextOptions(input.env, input.addedChunks);
   const selectedChunks = sourceChunks.slice(0, options.topK);
   const citationIdMap = new Map<string, string>();
   const modelChunks = selectedChunks.map((chunk, index) => {

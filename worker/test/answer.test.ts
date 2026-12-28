@@ -143,6 +143,20 @@ describe("createGroundedAnswer", () => {
     expect(request.includes("has no recording or no PDF")).toBe(expected);
   });
 
+  test.each([[undefined, false], [1, true]])("shows the model the last search result when %s chunk was added", async (addedChunks, expected) => {
+    let request = "";
+    await createGroundedAnswer({
+      ASSISTANT_LLM_API_KEY: "key",
+      ASSISTANT_COMPACT_CONTEXT_ENABLED: "true",
+      ASSISTANT_CONTEXT_TOP_K: "1",
+      ASSISTANT_LLM_FETCH: async (_url, init) => {
+        request = String(init?.body);
+        return new Response("{}");
+      },
+    } as Env, { query: "What is it?", chunks: [chunks[0], { ...chunks[0], chunk_id: "last", title: "Last result" }], addedChunks, answerLanguage: "en" });
+    expect(request.includes("Last result")).toBe(expected);
+  });
+
   test("asks for an English grounded answer while preserving Arabic source terms", async () => {
     let systemPrompt = "";
     const result = await createGroundedAnswer({

@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { createClarifyAnswer, findUnfamiliarWords } from "./clarify";
 import { createFixedReplyResponse, findFixedReply } from "./fixed-replies";
 import { normalizeArabicForSearch } from "./arabic";
+import { loadCurriculumChunks, withoutUnnamedHymns } from "./curriculum";
 import { detectMessageLanguage, hasSubstantiveEnglish, translateEnglishRetrievalQuery } from "./language";
 import { createGroundedAnswer, createHandoffAnswer, type GroundedAnswerResult } from "./answer";
 import {
@@ -27,6 +28,7 @@ import {
   storeAssistantQueryEvent,
 } from "./observability";
 import { parseAssistantMessageRequest } from "./request";
+import { withLessonOpening } from "./lesson-opening";
 import { loadSubjectPageChunks } from "./page-subject";
 import { inspectAssistantQuota, reserveAssistantQuota } from "./quota-reservation";
 import { debugRetrieveChunks, hydrateChunksByIds, retrieveChunks } from "./retrieval";
@@ -287,21 +289,23 @@ app.post("/api/assistant/message", async (c) => {
   const responseNormalizedQuery = access.role === "eval"
     ? normalizedQuery
     : normalizeArabicForSearch(request.message);
-  const retrievedChunks = await retrieveChunks(
+  const searchResults = await retrieveChunks(
     c.env,
     normalizedQuery,
     cpu,
     translated?.ok ? { secondaryVectorQuery: sourceQuery } : undefined,
   );
-  const chunks = request.follow_up
-    ? mergeChunks(
-      await hydrateChunksByIds(c.env, request.follow_up.previous_cited_chunk_ids),
-      retrievedChunks,
-    )
-    : mergeChunks(
-      await loadSubjectPageChunks(c.env, request.page_context, retrievedChunks),
-      retrievedChunks,
-    );
+  const retrievedChunks = await withLessonOpening(c.env, searchResults);
+  const contextChunks = request.follow_up
+    ? await hydrateChunksByIds(c.env, request.follow_up.previous_cited_chunk_ids)
+    : await loadSubjectPageChunks(c.env, request.page_context, retrievedChunks);
+  const curriculumChunks = await loadCurriculumChunks(c.env, normalizedQuery);
+  const chunks = mergeChunks(
+    [...contextChunks, ...curriculumChunks],
+    curriculumChunks.length ? withoutUnnamedHymns(retrievedChunks, normalizedQuery) : retrievedChunks,
+  );
+  // What was added to the search results must not push the last of them out of the model's view.
+  const addedChunks = retrievedChunks.length - searchResults.length + curriculumChunks.length;
   if (request.retrieval_only) {
     const response = cpu.measure("response_build", () => createRetrievalOnlyResponse({
       conversationId: request.conversation_id,
@@ -389,6 +393,7 @@ app.post("/api/assistant/message", async (c) => {
     : await createGroundedAnswer(modelEnvForCaller(c.env, access.role), {
       query: request.message,
       chunks,
+      addedChunks,
       followUp: request.follow_up,
       answerLanguage,
     });

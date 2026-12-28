@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { detectMessageLanguage, isMeaningfullyArabic, translateEnglishRetrievalQuery } from "../src/language";
+import { detectMessageLanguage, isMeaningfullyArabic, isMeaningfullyEnglish, translateEnglishRetrievalQuery } from "../src/language";
 import type { Env } from "../src/types";
 
 describe("isMeaningfullyArabic with source text", () => {
@@ -10,6 +10,17 @@ describe("isMeaningfullyArabic with source text", () => {
   });
   test("still rejects an English answer to an Arabic question", () =>
     expect(isMeaningfullyArabic("These symbols appear in the first example.", "رموز المثال: s g h q")).toBe(false));
+});
+
+describe("isMeaningfullyEnglish with source text", () => {
+  const names = "طون سينا\nفول إيفول\nافرحي يا مريم\nتين أوأوشت\nالليلويا إي إي إيخون\nأرباع الناقوس\nمحير عيد الميلاد";
+  test("ignores Arabic names listed from the source", () => {
+    const answer = `The hymns of this class are:\n${names}`;
+    expect(isMeaningfullyEnglish(answer)).toBe(false);
+    expect(isMeaningfullyEnglish(answer, names)).toBe(true);
+  });
+  test.each([names, `PDF ${names}`, "الترانيم في الفصل ده كتير جدا والولاد بيحبوها the class"])("still rejects an Arabic answer: %j", (answer) =>
+    expect(isMeaningfullyEnglish(answer, names)).toBe(false));
 });
 
 describe("detectMessageLanguage", () => {

@@ -96,6 +96,7 @@ const ENGLISH_HANDOFF_MESSAGE =
 type GroundedAnswerInput = {
   query: string;
   chunks: RetrievedChunk[];
+  addedChunks?: number;
   followUp?: AssistantFollowUpContext;
   answerLanguage?: SupportedLanguage;
 };
@@ -177,7 +178,7 @@ export async function createGroundedAnswer(
 
   const llmFetch: AssistantLlmFetch = env.ASSISTANT_LLM_FETCH ?? ((request, init) => fetch(request, init));
   const progressive = progressiveContextEnabled(env);
-  const contextBatches = createContextBatches(env, input.chunks);
+  const contextBatches = createContextBatches(env, input.chunks, input.addedChunks);
   let totalAttempts = 0;
   let batchAttempts = 0;
 
@@ -192,6 +193,7 @@ export async function createGroundedAnswer(
       query: input.query,
       chunks: input.chunks,
       selectedChunks: batchChunks,
+      addedChunks: input.addedChunks,
     });
     let retryReason: AssistantAnswerFailureReason | null = null;
 
@@ -243,10 +245,11 @@ export async function createGroundedAnswer(
         return failure("incomplete_answer", undefined, totalAttempts, progressive ? batchAttempts : undefined);
       }
 
+      const sourceText = batchChunks.map((chunk) => chunk.text).join("\n");
       const languageMatches = input.answerLanguage === undefined
         || (input.answerLanguage === "en"
-          ? isMeaningfullyEnglish(answer.answer)
-          : isMeaningfullyArabic(answer.answer, batchChunks.map((chunk) => chunk.text).join("\n")));
+          ? isMeaningfullyEnglish(answer.answer, sourceText)
+          : isMeaningfullyArabic(answer.answer, sourceText));
       if (!languageMatches) {
         if (attempt < MAX_MODEL_ATTEMPTS) {
           retryReason = "wrong_answer_language";
@@ -294,12 +297,12 @@ function progressiveContextEnabled(env: Env): boolean {
   return env.ASSISTANT_PROGRESSIVE_CONTEXT_ENABLED === "true";
 }
 
-function createContextBatches(env: Env, chunks: RetrievedChunk[]): RetrievedChunk[][] {
+function createContextBatches(env: Env, chunks: RetrievedChunk[], addedChunks?: number): RetrievedChunk[][] {
   if (!progressiveContextEnabled(env)) {
     return [chunks];
   }
 
-  const topK = parseAnswerContextOptions(env).topK;
+  const topK = parseAnswerContextOptions(env, addedChunks).topK;
   const availableChunks = chunks.slice(0, topK);
   const batchSizes = parseProgressiveBatchSizes(env.ASSISTANT_CONTEXT_BATCHES);
   const batches: RetrievedChunk[][] = [];
