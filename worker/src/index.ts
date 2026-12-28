@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { createClarifyAnswer, findUnfamiliarWords } from "./clarify";
 import { createFixedReplyResponse, findFixedReply } from "./fixed-replies";
 import { normalizeArabicForSearch } from "./arabic";
+import { loadCurriculumChunks } from "./curriculum";
 import { detectMessageLanguage, hasSubstantiveEnglish, translateEnglishRetrievalQuery } from "./language";
 import { createGroundedAnswer, createHandoffAnswer, type GroundedAnswerResult } from "./answer";
 import {
@@ -293,15 +294,11 @@ app.post("/api/assistant/message", async (c) => {
     cpu,
     translated?.ok ? { secondaryVectorQuery: sourceQuery } : undefined,
   );
-  const chunks = request.follow_up
-    ? mergeChunks(
-      await hydrateChunksByIds(c.env, request.follow_up.previous_cited_chunk_ids),
-      retrievedChunks,
-    )
-    : mergeChunks(
-      await loadSubjectPageChunks(c.env, request.page_context, retrievedChunks),
-      retrievedChunks,
-    );
+  const contextChunks = request.follow_up
+    ? await hydrateChunksByIds(c.env, request.follow_up.previous_cited_chunk_ids)
+    : await loadSubjectPageChunks(c.env, request.page_context, retrievedChunks);
+  const curriculumChunks = await loadCurriculumChunks(c.env, normalizedQuery);
+  const chunks = mergeChunks([...contextChunks, ...curriculumChunks], retrievedChunks);
   if (request.retrieval_only) {
     const response = cpu.measure("response_build", () => createRetrievalOnlyResponse({
       conversationId: request.conversation_id,
