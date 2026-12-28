@@ -1127,6 +1127,21 @@ describe("createGroundedAnswer", () => {
     });
   });
 
+  test.each([
+    ["قداس خميس العهد مش بيتقال فيه المجمع، وبعد أوشية القرابين بنقول (كما كان)", true],
+    ["قداس خميس العهد مش بيتقال فيه المجمع، وبعد أوشية القرابين بنقول كما كان.", true],
+    ["قداس خميس العهد مش بيتقال فيه المجمع لأن السبب كان", false],
+    ["قداس خميس العهد مش بيتقال فيه المجمع...", false],
+  ])("accepts a closed sentence and refuses one cut off: %s", async (answer, accepted) => {
+    const result = await createGroundedAnswer({
+      ASSISTANT_LLM_API_KEY: "test-key",
+      ASSISTANT_LLM_FETCH: async () => Response.json({ choices: [{ message: { content: JSON.stringify({
+        answer, confidence: "high", cited_chunk_ids: ["doc:internal-path:0"],
+      }) } }] }),
+    }, { query: "سؤال؟", chunks });
+    expect(result.ok).toBe(accepted);
+  });
+
   test("returns incomplete_answer after one failed retry", async () => {
     let calls = 0;
     const result = await createGroundedAnswer(

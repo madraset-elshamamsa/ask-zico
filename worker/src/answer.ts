@@ -85,6 +85,8 @@ const INCOMPLETE_ANSWER_ENDINGS = new Set([
   "من",
   "و",
 ]);
+// A sentence that is closed is finished, even when it ends in a quoted word such as "(كما كان)".
+const CLOSED_ANSWER_PATTERN = /[.!?؟)\]»"”]$/;
 const INCOMPLETE_ANSWER_TRAILING_PATTERN = /(?:[,;:،؛:]|\.\.\.|…|\-)$/;
 const HANDOFF_MESSAGE =
   "مش لاقي في المصادر المتاحة إجابة مؤكدة على السؤال ده. الأفضل تسأل خادم مختص عشان المعلومة تكون دقيقة.";
@@ -1028,6 +1030,10 @@ function isIncompleteAnswer(answer: string): boolean {
 
   if (INCOMPLETE_ANSWER_TRAILING_PATTERN.test(trimmed)) {
     return true;
+  }
+
+  if (CLOSED_ANSWER_PATTERN.test(trimmed)) {
+    return false;
   }
 
   const words = trimmed.match(/[\p{L}\p{M}]+/gu);
