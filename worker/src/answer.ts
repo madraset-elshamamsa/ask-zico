@@ -963,7 +963,6 @@ function createSystemPrompt(retryReason: AssistantAnswerFailureReason | null, an
   if (answerContext.modelChunks.some((chunk) => chunk.content_type === "hymn")) {
     lines.push(
       "Every hymn chunk comes from a page that also has an audio recording and a downloadable PDF of the words. The chunk text does not mention them, but this counts as support: when the user asks to listen to a hymn or for its words or PDF, say it is on that hymn's page and cite its chunk. Never say that a hymn has no recording or no PDF. Do not mention them when the user asks for neither.",
-      "The level (المستوى) in a hymn chunk says how hard the hymn is, not which class learns it. Take what a class or level of the school learns only from a chunk that lists the curriculum.",
     );
   }
 

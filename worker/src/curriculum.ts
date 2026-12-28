@@ -1,3 +1,4 @@
+import { normalizeArabicForSearch } from "./arabic";
 import { hydrateChunksByIds } from "./retrieval";
 import type { Env, RetrievedChunk } from "./types";
 
@@ -26,4 +27,14 @@ export async function loadCurriculumChunks(env: Env, normalizedQuery: string): P
     // The search results can still answer without the page.
     return [];
   }
+}
+
+/**
+ * Leaves out hymn pages that search found only because their difficulty number equals the
+ * class number. A hymn that the question names stays.
+ */
+export function withoutUnnamedHymns(chunks: RetrievedChunk[], normalizedQuery: string): RetrievedChunk[] {
+  return chunks.filter((chunk) =>
+    chunk.content_type !== "hymn" || normalizedQuery.includes(normalizeArabicForSearch(chunk.title))
+  );
 }

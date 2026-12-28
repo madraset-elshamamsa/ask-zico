@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { normalizeArabicForSearch } from "../src/arabic";
-import { asksAboutClassCurriculum, loadCurriculumChunks } from "../src/curriculum";
+import type { RetrievedChunk } from "../src/types";
+import { asksAboutClassCurriculum, loadCurriculumChunks, withoutUnnamedHymns } from "../src/curriculum";
 
 const books = { doc_id: "about:Books", chunk_id: "about:Books:0", title: "الكتب والمناهج", url: "https://example.test/Books.php", text: "الأول: حضانة" };
 const load = (get: (key: string) => Promise<unknown>, query: string) =>
@@ -39,4 +40,11 @@ describe("loadCurriculumChunks", () => {
 
   test.each([async () => null, async () => { throw new Error("KV is down"); }])("returns nothing without the page", async (get) =>
     expect(await load(get, "ألحان المستوى الأول")).toEqual([]));
+});
+
+test("leaves out hymn pages that the question does not name", () => {
+  const page = (title: string, content_type: string) => ({ title, content_type }) as RetrievedChunk;
+  const chunks = [page("تينين", "hymn"), page("تي هيريني", "hymn"), page("رتب الشمامسة", "article")];
+  const query = normalizeArabicForSearch("فين لحن تي هيريني بتاع المستوى الأول؟");
+  expect(withoutUnnamedHymns(chunks, query).map((chunk) => chunk.title)).toEqual(["تي هيريني", "رتب الشمامسة"]);
 });
