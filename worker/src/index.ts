@@ -289,17 +289,20 @@ app.post("/api/assistant/message", async (c) => {
   const responseNormalizedQuery = access.role === "eval"
     ? normalizedQuery
     : normalizeArabicForSearch(request.message);
-  const retrievedChunks = await withLessonOpening(c.env, await retrieveChunks(
+  const searchResults = await retrieveChunks(
     c.env,
     normalizedQuery,
     cpu,
     translated?.ok ? { secondaryVectorQuery: sourceQuery } : undefined,
-  ));
+  );
+  const retrievedChunks = await withLessonOpening(c.env, searchResults);
   const contextChunks = request.follow_up
     ? await hydrateChunksByIds(c.env, request.follow_up.previous_cited_chunk_ids)
     : await loadSubjectPageChunks(c.env, request.page_context, retrievedChunks);
   const curriculumChunks = await loadCurriculumChunks(c.env, normalizedQuery);
   const chunks = mergeChunks([...contextChunks, ...curriculumChunks], retrievedChunks);
+  // What was added to the search results must not push the last of them out of the model's view.
+  const addedChunks = retrievedChunks.length - searchResults.length + curriculumChunks.length;
   if (request.retrieval_only) {
     const response = cpu.measure("response_build", () => createRetrievalOnlyResponse({
       conversationId: request.conversation_id,
@@ -387,6 +390,7 @@ app.post("/api/assistant/message", async (c) => {
     : await createGroundedAnswer(modelEnvForCaller(c.env, access.role), {
       query: request.message,
       chunks,
+      addedChunks,
       followUp: request.follow_up,
       answerLanguage,
     });

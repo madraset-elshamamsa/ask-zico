@@ -41,6 +41,11 @@ describe("compactContextEnabled", () => {
 });
 
 describe("parseAnswerContextOptions", () => {
+  test("makes room for added chunks, up to the maximum", () => {
+    const env = { ASSISTANT_CONTEXT_TOP_K: "5" };
+    expect([0, 1, 9].map((added) => parseAnswerContextOptions(env, added).topK)).toEqual([5, 6, 8]);
+  });
+
   test("uses conservative defaults and clamps invalid values", () => {
     expect(parseAnswerContextOptions({})).toEqual({
       topK: 3,

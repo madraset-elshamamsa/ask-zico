@@ -95,7 +95,16 @@ function scriptWordCounts(value: string, quotedWords: Set<string>): { arabic: nu
   return { arabic, latin, other };
 }
 
-export function isMeaningfullyEnglish(value: string): boolean {
+// An English answer may list many Arabic names from sourceText, such as the hymns of a class.
+// They count as quotations only when the rest is clearly English, not one stray Latin word.
+export function isMeaningfullyEnglish(value: string, sourceText = ""): boolean {
+  if (isMostlyLatin(value)) return true;
+  if (!sourceText || !hasSubstantiveEnglish(value)) return false;
+  const quotedWords = new Set(sourceText.match(WORDS) ?? []);
+  return isMostlyLatin(value.replace(WORDS, (word) => ARABIC_SCRIPT.test(word) && quotedWords.has(word) ? " " : word));
+}
+
+function isMostlyLatin(value: string): boolean {
   const { arabic, latin, other } = scriptLetterCounts(value);
   const counted = arabic + latin + other;
   return latin >= 3 && counted > 0 && latin / counted >= 0.35;
