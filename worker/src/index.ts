@@ -28,6 +28,7 @@ import {
   storeAssistantQueryEvent,
 } from "./observability";
 import { parseAssistantMessageRequest } from "./request";
+import { withLessonOpening } from "./lesson-opening";
 import { loadSubjectPageChunks } from "./page-subject";
 import { inspectAssistantQuota, reserveAssistantQuota } from "./quota-reservation";
 import { debugRetrieveChunks, hydrateChunksByIds, retrieveChunks } from "./retrieval";
@@ -288,12 +289,12 @@ app.post("/api/assistant/message", async (c) => {
   const responseNormalizedQuery = access.role === "eval"
     ? normalizedQuery
     : normalizeArabicForSearch(request.message);
-  const retrievedChunks = await retrieveChunks(
+  const retrievedChunks = await withLessonOpening(c.env, await retrieveChunks(
     c.env,
     normalizedQuery,
     cpu,
     translated?.ok ? { secondaryVectorQuery: sourceQuery } : undefined,
-  );
+  ));
   const contextChunks = request.follow_up
     ? await hydrateChunksByIds(c.env, request.follow_up.previous_cited_chunk_ids)
     : await loadSubjectPageChunks(c.env, request.page_context, retrievedChunks);
