@@ -222,6 +222,7 @@ describe("detectMessageLanguage", () => {
       return prompt;
     };
     expect(await promptFor("Summarize the book of Acts")).toContain("Synaxarium السنكسار. Do not");
+    expect(await promptFor("Why do we say the prayer for the departed?")).toContain("Synaxarium السنكسار. Do not");
     expect(await promptFor("Why is the reading from Acts mournful?")).toContain("Synaxarium السنكسار, the reading from Acts in the liturgy الإبركسيس. Do not");
     expect(await promptFor("When are the Commemoration of the Saints and the prayer for the departed left out?"))
       .toContain("السنكسار, Commemoration of the Saints المجمع, prayer for the departed الترحيم. Do not");

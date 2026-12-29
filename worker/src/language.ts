@@ -127,7 +127,8 @@ function scriptLetterCounts(value: string): { arabic: number; latin: number; oth
 const TERMS_BY_QUESTION: Array<{ named: RegExp; term: string }> = [
   { named: /commemoration of (?:the )?saints/i, term: "Commemoration of the Saints المجمع" },
   { named: /commemoration of (?:the )?saints.*midnight praise|midnight praise.*commemoration of (?:the )?saints/is, term: "Commemoration of the Saints in the Midnight Praise مجمع التسبحة" },
-  { named: /prayers? (?:for|of) the departed/i, term: "prayer for the departed الترحيم" },
+  // Alone, the prayer for the departed usually means the funeral lesson, not this part of the liturgy.
+  { named: /commemoration of (?:the )?saints.*prayers? (?:for|of) the departed|prayers? (?:for|of) the departed.*commemoration of (?:the )?saints/is, term: "prayer for the departed الترحيم" },
   { named: /readings? (?:from|of) (?:the )?(?:book of )?acts\b|\bacts reading/i, term: "the reading from Acts in the liturgy الإبركسيس" },
 ];
 
