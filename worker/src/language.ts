@@ -130,7 +130,7 @@ export async function translateEnglishRetrievalQuery(query: string, env: Env): P
     "Translate this English search query into concise Arabic for retrieving an Arabic corpus.",
     "Translate literally without paraphrasing or broadening the query.",
     "Preserve every Coptic term, hymn title, proper name, and quoted term exactly, and also add its canonical Arabic spelling or transliteration next to it when known.",
-    "Translate standard English liturgical terms into their canonical Arabic terms, for example: catechumens الموعوظين, deacon شماس, Synaxarium السنكسار.",
+    "Translate standard English liturgical terms into their canonical Arabic terms, for example: catechumens الموعوظين, deacon شماس, psaltos الابصالتس, anagnostes الأغنسطس, Synaxarium السنكسار.",
     "Do not add facts, titles, or qualifiers that are not present in the English query.",
     "Return only the Arabic query.",
     "\n" + query,

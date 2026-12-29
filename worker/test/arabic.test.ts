@@ -24,6 +24,17 @@ describe("normalizeArabicForSearch", () => {
     );
   });
 
+  test.each([
+    ["الابسلتس", "الابصالتس"],
+    ["المرتل (Psaltos)", "المرتل ابصالتس"],
+    ["الأناغنوستيس", "الاغنسطس"],
+    ["الإبسالتس بيترسم امتى؟", "رسامه الابصالتس امتي"],
+    ["متى يُرسم الشماس؟", "متي رسامه الشماس"],
+    ["الكاهن بيرسم الصليب", "الكاهن بيرسم الصليب"],
+    ["الشماس بيرسم الصليب", "الشماس بيرسم الصليب"],
+  ])("reads the deacon ranks and their ordination in %s", (typed, expected) =>
+    expect(normalizeArabicForSearch(typed)).toBe(expected));
+
   test("canonicalizes curated biblical name aliases", () => {
     const canonical = normalizeArabicForSearch("ملكي صادق");
 
