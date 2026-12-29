@@ -204,6 +204,27 @@ describe("detectMessageLanguage", () => {
     expect(result).toMatchObject({ ok: true, query: "في أي قداس يُحذف المجمع والترحيم، ومتى يُرسم المرتل (Psaltos)؟" });
   });
 
+  test.each([
+    ["When does the Midnight Praise start?", "متى تبدأ التسبحة (Midnight Praise)؟"],
+    ["What is the Midnight Praise?", "ما هي التسبحة (Midnight Praise)؟"],
+    ["When do we pray the Midnight Praise?", "متى نصلي التسبحة (Midnight Praise)؟"],
+    ["When was the council (synod) of Nicaea held?", "متى عُقد مجمع نيقية (Council of Nicaea)؟"],
+    ["How do you say 'this' and 'these' in Coptic?", 'كيف تقول "this" و "these" في القبطية (Coptic)؟'],
+  ])("accepts a short translation that repeats the question's words: %s", async (query, text) => {
+    expect(await translateEnglishRetrievalQuery(query, {
+      ASSISTANT_GEMINI_API_KEY: "gemini-key",
+      ASSISTANT_LLM_FETCH: async () => Response.json({ candidates: [{ content: { parts: [{ text }] } }] }),
+    })).toMatchObject({ ok: true, provider: "gemini" });
+  });
+
+  test("rejects an echo of the English question", async () => {
+    const result = await translateEnglishRetrievalQuery("What is the Midnight Praise?", {
+      ASSISTANT_GEMINI_API_KEY: "gemini-key",
+      ASSISTANT_LLM_FETCH: async () => Response.json({ candidates: [{ content: { parts: [{ text: "What is the Midnight Praise? التسبحة" }] } }] }),
+    });
+    expect(result.ok).toBe(false);
+  });
+
   test("rejects mostly-English Gemini output containing only a token Arabic fragment", async () => {
     let calls = 0;
     const result = await translateEnglishRetrievalQuery("What is the inner path?", {

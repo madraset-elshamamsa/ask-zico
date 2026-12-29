@@ -134,6 +134,13 @@ function withoutEnglishGlosses(translation: string | undefined): string {
     .trim();
 }
 
+// English in brackets or quotes repeats words of the question, so only the rest has to be Arabic.
+function isArabicTranslation(translation: string): boolean {
+  return isMeaningfullyArabic(translation
+    .replace(/\([^()]*\)/g, (span) => ARABIC_SCRIPT.test(span) ? span : " ")
+    .replace(QUOTED_SPANS, (span) => ARABIC_SCRIPT.test(span) ? span : " "));
+}
+
 export async function translateEnglishRetrievalQuery(query: string, env: Env): Promise<TranslationResult> {
   const startedAt = Date.now();
   const fetchImpl: AssistantLlmFetch = env.ASSISTANT_LLM_FETCH ?? fetch;
@@ -142,7 +149,7 @@ export async function translateEnglishRetrievalQuery(query: string, env: Env): P
     "Translate this English search query into concise Arabic for retrieving an Arabic corpus.",
     "Translate literally without paraphrasing or broadening the query.",
     "Preserve every Coptic term, hymn title, proper name, and quoted term exactly, and also add its canonical Arabic spelling or transliteration next to it when known.",
-    "Translate standard English liturgical terms into their canonical Arabic terms, for example: catechumens الموعوظين, deacon شماس, psaltos الابصالتس, anagnostes الأغنسطس, Synaxarium السنكسار, Commemoration of the Saints المجمع, prayer for the departed الترحيم, Midnight Praise التسبحة, the reading from Acts in the liturgy الإبركسيس, the hymn Golgotha غولغوثا.",
+    "Translate standard English liturgical terms into their canonical Arabic terms, for example: catechumens الموعوظين, deacon شماس, psaltos الابصالتس, anagnostes الأغنسطس, Synaxarium السنكسار, Commemoration of the Saints المجمع, prayer for the departed الترحيم, Commemoration of the Saints in the Midnight Praise مجمع التسبحة, the reading from Acts in the liturgy الإبركسيس, the hymn Golgotha غولغوثا.",
     "Do not add facts, titles, or qualifiers that are not present in the English query.",
     "Return only the Arabic query.",
     "\n" + query,
@@ -164,7 +171,7 @@ export async function translateEnglishRetrievalQuery(query: string, env: Env): P
       if (response.ok) {
         const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
         const translated = withoutEnglishGlosses(payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join(""));
-        if (translated && isMeaningfullyArabic(translated)) {
+        if (translated && isArabicTranslation(translated)) {
           providerAttempts.push({ provider: "gemini", model: geminiModel, ok: true, operation: "translation" });
           return { ok: true, query: translated, provider: "gemini", latencyMs: Date.now() - startedAt, providerAttempts, modelCalls: 1, estimatedModelCostUsd: estimateModelCostUsd(env) };
         }
@@ -190,7 +197,7 @@ export async function translateEnglishRetrievalQuery(query: string, env: Env): P
       if (response.ok) {
         const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
         const translated = withoutEnglishGlosses(payload.choices?.[0]?.message?.content);
-        if (translated && isMeaningfullyArabic(translated)) {
+        if (translated && isArabicTranslation(translated)) {
           providerAttempts.push({ provider: "openrouter", model: openRouterModel, ok: true, operation: "translation" });
           return { ok: true, query: translated, provider: "openrouter", latencyMs: Date.now() - startedAt, providerAttempts, modelCalls: providerAttempts.length, estimatedModelCostUsd: providerAttempts.length * estimateModelCostUsd(env) };
         }
