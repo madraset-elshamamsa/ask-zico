@@ -195,6 +195,15 @@ describe("detectMessageLanguage", () => {
     expect(isMeaningfullyArabic("ال")).toBe(false);
   });
 
+  test("drops English phrases repeated in brackets and keeps names", async () => {
+    const text = "في أي قداس يُحذف المجمع (Commemoration of the Saints) والترحيم (prayer for the departed)، ومتى يُرسم المرتل (Psaltos)؟";
+    const result = await translateEnglishRetrievalQuery("When are they left out?", {
+      ASSISTANT_GEMINI_API_KEY: "gemini-key",
+      ASSISTANT_LLM_FETCH: async () => Response.json({ candidates: [{ content: { parts: [{ text }] } }] }),
+    });
+    expect(result).toMatchObject({ ok: true, query: "في أي قداس يُحذف المجمع والترحيم، ومتى يُرسم المرتل (Psaltos)؟" });
+  });
+
   test("rejects mostly-English Gemini output containing only a token Arabic fragment", async () => {
     let calls = 0;
     const result = await translateEnglishRetrievalQuery("What is the inner path?", {
