@@ -237,6 +237,8 @@ export async function createGroundedAnswer(
         return failure("no_valid_citations", undefined, totalAttempts, progressive ? batchAttempts : undefined);
       }
 
+      if (repeatsText(answer.answer, createSystemPrompt(null, answerContext, input.answerLanguage))) break;
+
       if (isIncompleteAnswer(answer.answer)) {
         if (attempt < MAX_MODEL_ATTEMPTS) {
           retryReason = "incomplete_answer";
@@ -936,6 +938,19 @@ function createChatCompletionRequest(
   }
 
   return request;
+}
+
+// Ten words in a row from the prompt mean that the model is printing its instructions.
+const REPEATED_WORDS = 10;
+
+function repeatsText(answer: string, text: string): boolean {
+  const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
+  const searched = ` ${words(text).join(" ")} `;
+  const answerWords = words(answer);
+  for (let start = 0; start + REPEATED_WORDS <= answerWords.length; start += 1) {
+    if (searched.includes(` ${answerWords.slice(start, start + REPEATED_WORDS).join(" ")} `)) return true;
+  }
+  return false;
 }
 
 function createSystemPrompt(retryReason: AssistantAnswerFailureReason | null, answerContext: AnswerContext, answerLanguage: SupportedLanguage = "ar"): string {
