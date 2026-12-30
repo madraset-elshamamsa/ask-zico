@@ -9,6 +9,7 @@ provider routing, conservative fallbacks, and privacy-aware observability.
 
 [Try the live assistant](https://madraset-elshamamsa.com/ask-zico.php) ·
 [Read the engineering case study](https://emad-ashraf.vercel.app/projects/ask-zico) ·
+[Watch the short demo](https://www.youtube.com/shorts/b_G2E2J3xYQ) ·
 [View the stable v1.0.0 release](https://github.com/madraset-elshamamsa/ask-zico/releases/tag/v1.0.0)
 
 ## Why this project is interesting
@@ -29,8 +30,14 @@ provider routing, conservative fallbacks, and privacy-aware observability.
   documentation, executable fixtures, a deterministic local stub, and a release pinning
   procedure for consumers.
 
-The `v1.0.0` release runs in production and passed 204 automated contract, ingestion,
-encoding, retrieval, policy, quota, provider-routing, feedback, and Worker tests.
+Start with the [product spec](docs/product-spec.md) for what it promises, and the
+[design decisions](docs/design-decisions.md) for why it is built this way.
+
+It has been answering visitors since July 2026. The code on `main` is ahead of the `v1.0.0`
+release (see the [changelog](CHANGELOG.md)) and has 415 automated tests covering the contract,
+ingestion, retrieval, quotas, provider routing, and the Worker. Results on a set of 80 questions,
+including the limits it missed, are in the
+[December 2026 baseline](evals/site-pages/baseline-2026-12-24.md).
 
 ## Production architecture
 
@@ -153,6 +160,8 @@ node tools/run-assistant-worker-retrieval-eval.mjs --eval examples/evals/assista
 
 ## Documentation
 
+- [Product spec](docs/product-spec.md) — users, promises, scope, and current state.
+- [Design decisions](docs/design-decisions.md) — choices, alternatives, and costs.
 - [Architecture](docs/architecture.md) — ownership and trust boundaries.
 - [Integration](docs/integration.md) — contract stub, proxy responsibilities, and upgrades.
 - [Deployment](docs/deployment.md) — reviewed manual deployment and verification.
