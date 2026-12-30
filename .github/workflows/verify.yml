@@ -27,3 +27,13 @@ jobs:
       - run: npm run typecheck
       - run: npm run ingest:sample
       - run: npm --prefix worker run deploy:dry-run
+
+  patterns:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r evals/patterns/requirements.txt
+      - run: python -m pytest evals/patterns

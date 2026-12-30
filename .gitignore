@@ -6,3 +6,5 @@ worker/wrangler.jsonc
 worker/worker-configuration.d.ts
 coverage/
 .DS_Store
+__pycache__/
+.pytest_cache/

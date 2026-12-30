@@ -30,6 +30,8 @@ tags and separately versions its HTTP contract.
 - Stopped refusing a finished answer because its last quoted word also appears in cut-off answers.
 - Added 40 bilingual question pairs with pass limits, a baseline result for the live Worker,
   and a tool for run-once holdout evaluations.
+- Added an experiment that compares five answer patterns and a LangGraph agent, with its scorecard.
+- Added AGENTS.md for people and coding agents who work on this repository.
 
 ## 1.0.0-rc.4 — 2026-08-09
 
