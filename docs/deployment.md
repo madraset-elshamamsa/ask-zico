@@ -12,7 +12,9 @@ performs a Wrangler dry-run, but it does not hold production credentials or depl
 3. Create KV, D1, Vectorize, Workers AI, and rate-limit bindings named exactly as shown.
 4. Review all SQL migrations, then apply them to the intended D1 database in order. Apply
    `0010_add_assistant_language_observability.sql` before deploying contract v1.1 code.
-5. Load a licensed corpus into your own KV/Vectorize resources.
+5. Load a licensed corpus into your own KV/Vectorize resources. First run
+   `node tools/find-page-instructions.mjs <chunks.jsonl>` and read every page it lists: text in a page
+   that addresses the assistant can change its answers.
 6. Add secrets with `wrangler secret put`; do not write secrets into either Wrangler file.
    English queries require `ASSISTANT_GEMINI_API_KEY`. Configure the existing OpenRouter
    key only if translation/provider fallback is desired.

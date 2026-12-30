@@ -35,6 +35,7 @@ any particular AI tool. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to open a
 | Ingestion or the sample library | `npm run ingest:sample` |
 | Worker settings or bindings | `npm --prefix worker run deploy:dry-run` |
 | Search, the prompt, models or citations | The checks above, then an evaluation with a real model |
+| The answer prompt or what the model reads | `node evals/injection/run.mjs --repeat 3` as well |
 | `evals/patterns/` | `python -m pytest evals/patterns` |
 
 ## Claims need evidence
