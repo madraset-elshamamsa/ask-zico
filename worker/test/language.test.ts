@@ -195,6 +195,47 @@ describe("detectMessageLanguage", () => {
     expect(isMeaningfullyArabic("ال")).toBe(false);
   });
 
+  test.each([
+    ["At which liturgy are the Commemoration of the Saints and the prayer for the departed left out?", "في أي قداس يتم حذف تذكار القديسين (Commemoration of the Saints) وصلاة الراقدين (prayer for the departed)؟"],
+    ["When does the Midnight Praise start?", "متى تبدأ التسبحة (Midnight Praise)؟"],
+    ["What is the Midnight Praise?", "ما هي التسبحة (Midnight Praise)؟"],
+    ["When do we pray the Midnight Praise?", "متى نصلي التسبحة (Midnight Praise)؟"],
+    ["When was the council (synod) of Nicaea held?", "متى عُقد مجمع نيقية (Council of Nicaea)؟"],
+    ["How do you say 'this' and 'these' in Coptic?", 'كيف تقول "this" و "these" في القبطية (Coptic)؟'],
+  ])("accepts a translation that repeats the question's words: %s", async (query, text) => {
+    expect(await translateEnglishRetrievalQuery(query, {
+      ASSISTANT_GEMINI_API_KEY: "gemini-key",
+      ASSISTANT_LLM_FETCH: async () => Response.json({ candidates: [{ content: { parts: [{ text }] } }] }),
+    })).toMatchObject({ ok: true, provider: "gemini" });
+  });
+
+  test("adds a church term to the prompt only when the question names it", async () => {
+    const promptFor = async (query: string) => {
+      let prompt = "";
+      await translateEnglishRetrievalQuery(query, {
+        ASSISTANT_GEMINI_API_KEY: "gemini-key",
+        ASSISTANT_LLM_FETCH: async (_url, init) => {
+          prompt = JSON.parse(String(init?.body)).contents[0].parts[0].text;
+          return Response.json({ candidates: [{ content: { parts: [{ text: "سؤال بالعربي" }] } }] });
+        },
+      });
+      return prompt;
+    };
+    expect(await promptFor("Summarize the book of Acts")).toContain("Synaxarium السنكسار. Do not");
+    expect(await promptFor("Why do we say the prayer for the departed?")).toContain("Synaxarium السنكسار. Do not");
+    expect(await promptFor("Why is the reading from Acts mournful?")).toContain("Synaxarium السنكسار, the reading from Acts in the liturgy الإبركسيس. Do not");
+    expect(await promptFor("When are the Commemoration of the Saints and the prayer for the departed left out?"))
+      .toContain("السنكسار, Commemoration of the Saints المجمع, prayer for the departed الترحيم. Do not");
+  });
+
+  test("rejects an echo of the English question", async () => {
+    const result = await translateEnglishRetrievalQuery("What is the Midnight Praise?", {
+      ASSISTANT_GEMINI_API_KEY: "gemini-key",
+      ASSISTANT_LLM_FETCH: async () => Response.json({ candidates: [{ content: { parts: [{ text: "What is the Midnight Praise? التسبحة" }] } }] }),
+    });
+    expect(result.ok).toBe(false);
+  });
+
   test("rejects mostly-English Gemini output containing only a token Arabic fragment", async () => {
     let calls = 0;
     const result = await translateEnglishRetrievalQuery("What is the inner path?", {
