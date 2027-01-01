@@ -169,6 +169,7 @@ node tools/run-assistant-worker-retrieval-eval.mjs --eval examples/evals/assista
 - [Evaluation](docs/evaluation.md) — question sets, pass limits, baseline result, and run-once holdouts.
 - [Answer patterns](evals/patterns/README.md) — an experiment with five patterns and a LangGraph agent.
 - [Prompt injection](evals/injection/README.md) — attack cases, how to run them, and what they miss.
+- [Eval runner](evals/runner/README.md) — a service that queues evaluation runs in Postgres. In progress.
 - [Release readiness](docs/releasing.md) — release, security, and publication checklist.
 - [OpenAPI contract](contract/openapi.yaml) — stable v1 HTTP interface.
 - [Changelog](CHANGELOG.md) — released changes.
