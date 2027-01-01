@@ -48,16 +48,33 @@ you ──> API (FastAPI) ──> Postgres <──> worker ──> Ask Zico and 
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and a Postgres server. In this folder:
+You need Docker, and Node 22 for the scores. In this folder:
 
 ```sh
-export DATABASE_URL=postgresql://user:password@localhost:5432/evals
-export EVAL_RUNNER_TOKEN=choose-a-long-random-value
-uv run uvicorn --factory eval_runner.api:create_app
+cp .env.example .env                # fill in the values
+docker compose up -d --build        # Postgres, the API and one worker
 
+export EVAL_RUNNER_TOKEN=...        # the same value as in .env
 curl -X POST localhost:8000/runs -H "Authorization: Bearer $EVAL_RUNNER_TOKEN" \
   -H "Idempotency-Key: site-pages-1" -H "Content-Type: application/json" \
   -d '{"question_set": "site-pages", "target": "ask-zico"}'
+
+docker compose logs -f worker       # follow it
+node score.mjs <run id>             # when the run is finished
+docker compose down                 # keeps the results; add -v to delete them
+```
+
+`score.mjs` uses the scoring code of `tools/holdout-eval.mjs`. A test asks both tools the same questions
+and checks that they keep the same record. Keep the service on your own machine: it has one shared token
+and no HTTPS.
+
+### Without Docker
+
+You need [uv](https://docs.astral.sh/uv/) and a Postgres server.
+
+```sh
+export DATABASE_URL=postgresql://user:password@localhost:5432/evals EVAL_RUNNER_TOKEN=...
+uv run uvicorn --factory eval_runner.api:create_app
 ```
 
 Then start one worker or more, in another terminal:
@@ -78,13 +95,13 @@ uv run python -m eval_runner.worker
 | `EVAL_RUNNER_LEASE_SECONDS` | 120 | How long a dead worker's question waits |
 | `EVAL_RUNNER_CACHE` | `.cache` | Saved replies. They hold library text, so keep them out of git |
 
-Both programs create the tables they need when they start. Keep it on your own machine: it has one shared token and
-no HTTPS.
+Both programs create the tables they need when they start.
 
 ## Tests
 
 They need a real Postgres server and create a new database for each test. One test kills a running worker
-halfway and checks that a second one finishes the run. No key or internet is needed.
+halfway and checks that a second one finishes the run. No key or internet is needed, but one test
+needs Node.
 
 ```sh
 export TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres

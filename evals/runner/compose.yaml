@@ -1,0 +1,45 @@
+# The values come from .env in this folder. See .env.example.
+name: eval-runner
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: evals
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: pg_isready -U postgres -d evals
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build: &build
+      context: ..
+      dockerfile: runner/Dockerfile
+    command: uvicorn --factory eval_runner.api:create_app --host 0.0.0.0
+    environment:
+      DATABASE_URL: &database postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/evals
+      EVAL_RUNNER_TOKEN: ${EVAL_RUNNER_TOKEN:?}
+    ports: ["127.0.0.1:${EVAL_RUNNER_PORT:-8000}:8000"] # only this computer can reach it
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: unless-stopped
+
+  worker:
+    build: *build
+    command: python -m eval_runner.worker
+    environment:
+      DATABASE_URL: *database
+      ASK_ZICO_URL: ${ASK_ZICO_URL:?}
+      ASSISTANT_EVAL_TOKEN: ${ASSISTANT_EVAL_TOKEN:?}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ASK_ZICO_PER_DAY: ${ASK_ZICO_PER_DAY:-200}
+      EVAL_RUNNER_CACHE: /cache
+    volumes: ["cache:/cache"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: unless-stopped
+
+volumes:
+  database:
+  cache:

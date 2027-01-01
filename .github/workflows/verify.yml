@@ -59,3 +59,5 @@ jobs:
       - run: uv run --locked pytest
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      - run: docker build -f runner/Dockerfile .
+        working-directory: evals

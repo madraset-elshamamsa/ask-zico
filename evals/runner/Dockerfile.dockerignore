@@ -1,0 +1,7 @@
+**
+!patterns/*.py
+!site-pages
+!runner/pyproject.toml
+!runner/uv.lock
+!runner/eval_runner
+**/__pycache__

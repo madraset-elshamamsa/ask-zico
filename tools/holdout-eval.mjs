@@ -264,6 +264,17 @@ export function renderReport({ protocol, lock, state, result }) {
     `- Questions: ${result.rows.length}, in ${result.rows.length / 2} Arabic and English pairs`,
     `- Sittings: ${state.attempts.length}. Attempts with no answer: ${failures.length}`,
     "",
+    ...renderScores(protocol, result),
+  ];
+  if (failures.length) {
+    lines.push("", "## Attempts with no answer", "", ...failures.map((failure) => `- \`${failure.id}\` ${failure.reason}`));
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+// Also used by evals/runner/score.mjs.
+export function renderScores(protocol, result) {
+  const lines = [
     "## Gates",
     "",
     "| Measure | Gate | Result | 95% interval | Status |",
@@ -285,10 +296,7 @@ export function renderReport({ protocol, lock, state, result }) {
   ];
   const problems = result.rows.map((row) => [row, describeProblems(row, protocol.top_k)]).filter(([, notes]) => notes.length);
   lines.push(...(problems.length ? problems.map(([row, notes]) => `- \`${row.item.id}\` ${row.item.query} (${notes.join("; ")})`) : ["None."]));
-  if (failures.length) {
-    lines.push("", "## Attempts with no answer", "", ...failures.map((failure) => `- \`${failure.id}\` ${failure.reason}`));
-  }
-  return `${lines.join("\n")}\n`;
+  return lines;
 }
 
 function describeProblems(row, topK) {
