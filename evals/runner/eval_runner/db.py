@@ -60,7 +60,9 @@ async def get_run(pool, run_id):
                   count(*) FILTER (WHERE state = 'taken') AS taken,
                   count(*) FILTER (WHERE state = 'done') AS done,
                   count(*) FILTER (WHERE state = 'failed') AS failed,
-                  count(*) FILTER (WHERE state = 'cancelled') AS cancelled
+                  count(*) FILTER (WHERE state = 'cancelled') AS cancelled,
+                  min(not_before) FILTER (WHERE state = 'waiting') AS next_at,
+                  coalesce(min(not_before) FILTER (WHERE state = 'waiting') > now(), false) AS all_wait
            FROM runs JOIN tasks ON tasks.run_id = runs.id WHERE runs.id = $1 GROUP BY runs.id""", run_id)
     return dict(row) if row else None
 

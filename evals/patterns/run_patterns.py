@@ -23,6 +23,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 MODEL = "gemini-3.1-flash-lite"
 GEMINI = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
@@ -52,7 +53,10 @@ class Client:
         if path.exists():
             return json.loads(path.read_text("utf-8"))
         result = call()
-        path.write_text(json.dumps(result, ensure_ascii=False), "utf-8")
+        # Write a whole file or none, so a run that is killed here does not leave a broken reply.
+        part = path.with_suffix(f".{uuid.uuid4().hex}.part")
+        part.write_text(json.dumps(result, ensure_ascii=False), "utf-8")
+        part.replace(path)
         return result
 
     @staticmethod

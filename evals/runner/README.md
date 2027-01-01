@@ -3,13 +3,12 @@
 Runs Ask Zico's evaluations from a queue in Postgres, so a run can survive a crash and carry on after a
 daily limit.
 
-**Status:** the API and the database are here. The worker that asks the questions is not built yet, so a
-new run stays in `waiting`.
+**Status:** the API and the worker are here. A full run with its results comes next.
 
 ## How it works
 
 ```
-you ──> API (FastAPI) ──> Postgres <──> worker (next) ──> Ask Zico and Gemini
+you ──> API (FastAPI) ──> Postgres <──> worker ──> Ask Zico and Gemini
 ```
 
 - Starting a run copies every question into the `tasks` table. That table is the queue. A few hundred
@@ -19,6 +18,22 @@ you ──> API (FastAPI) ──> Postgres <──> worker (next) ──> Ask Zi
   both arrive at once. Reusing a key for a different run is refused.
 - A frozen holdout (a folder with `lock.json`) is refused. It may run only once, with
   [`tools/holdout-eval.mjs`](../../docs/evaluation.md).
+
+### The worker
+
+- A worker takes a question for two minutes and renews that while it is still asking. If it dies, the
+  question goes back in the queue. After three dead workers the question fails.
+- Each time a question is taken it gets a new token, and a result is stored only with the current token.
+  So an answer is **stored** once. It can be **asked** twice, if a worker dies between the reply and the
+  save.
+- Daily limits are counted in Postgres, so all workers share them, and calls are spread evenly over each
+  minute. When a day is spent the run is `paused` and carries on after the reset (`resumes_at`).
+- No reply three times is scored as `no_reply`, as in `tools/holdout-eval.mjs`. A spent limit does not
+  count as a missing reply. A refused key stops the worker and fails nothing.
+- Patterns keep their model and search replies on disk for each run, so a paused question does not pay
+  twice for the same call.
+
+### The API
 
 | Route | What it does |
 | --- | --- |
@@ -45,12 +60,31 @@ curl -X POST localhost:8000/runs -H "Authorization: Bearer $EVAL_RUNNER_TOKEN" \
   -d '{"question_set": "site-pages", "target": "ask-zico"}'
 ```
 
-The API creates its own tables when it starts. Keep it on your own machine: it has one shared token and
+Then start one worker or more, in another terminal:
+
+```sh
+export DATABASE_URL=... ASK_ZICO_URL=https://your-worker.example ASSISTANT_EVAL_TOKEN=...
+export GEMINI_API_KEY=...   # only for the patterns
+uv run python -m eval_runner.worker
+```
+
+`--exit-when-idle` stops it when no question is ready.
+
+| Setting | Default | |
+| --- | --- | --- |
+| `ASK_ZICO_PER_DAY`, `ASK_ZICO_PER_MINUTE` | 200, 15 | The day starts at midnight UTC |
+| `GEMINI_PER_DAY`, `GEMINI_PER_MINUTE` | 500, 13 | The day starts at midnight Pacific time |
+| `EVAL_RUNNER_CONCURRENCY` | 2 | Questions asked at the same time by one worker |
+| `EVAL_RUNNER_LEASE_SECONDS` | 120 | How long a dead worker's question waits |
+| `EVAL_RUNNER_CACHE` | `.cache` | Saved replies. They hold library text, so keep them out of git |
+
+Both programs create the tables they need when they start. Keep it on your own machine: it has one shared token and
 no HTTPS.
 
 ## Tests
 
-They need a real Postgres server and create a new database for each test.
+They need a real Postgres server and create a new database for each test. One test kills a running worker
+halfway and checks that a second one finishes the run. No key or internet is needed.
 
 ```sh
 export TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
