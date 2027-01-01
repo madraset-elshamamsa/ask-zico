@@ -408,3 +408,38 @@ async def test_killing_the_worker_halfway_loses_and_repeats_nothing(pool, databa
     after = {row["question_id"]: row["finished_at"] for row in await pool.fetch("SELECT question_id, finished_at FROM tasks")}
     assert all(after[row["question_id"]] == row["finished_at"] for row in before)  # kept as they were
     assert len(server.paths) <= 22  # at most the two open questions were asked again
+
+
+async def test_the_same_replies_get_the_same_record_as_in_the_holdout_tool(pool, tmp_path):
+    """Both tools ask one server the same questions. What they keep for the scorer must be equal."""
+    replies = {
+        "answered": (200, GOOD_REPLY),
+        "declined": (200, {**GOOD_REPLY, "answer": "I don't know.", "citations": [], "debug": {"answer": {"mode": "handoff"}}}),
+        "language": (400, {"error": "unsupported_language", "answer_language": "ar"}),
+        "bare": (200, {}),
+    }
+    items = [{"id": f"{pair}-{locale}", "pair_id": pair, "locale": locale, "query": name, "kind": kind, "expected_slugs": ["a"] if kind == "answerable" else []}
+             for pair, kind, names in (("one", "answerable", ("answered", "declined")), ("two", "unanswerable", ("language", "bare")))
+             for locale, name in zip(("ar", "en"), names, strict=True)]
+    (tmp_path / "questions.jsonl").write_text("\n".join(map(json.dumps, items)))
+    (tmp_path / "protocol.json").write_text(json.dumps({"id": "t", "questions": "questions.jsonl", "top_k": 5, "gates": [{"metric": "no_reply", "max": 0}]}))
+    run_id, _ = await db.create_run(pool, "key", QuestionSet("t", "hash", items), "ask-zico")
+    commit = "a" * 40
+
+    with FakeServer(lambda path, body: replies[body["message"]]) as server:
+        tool = ["node", str(EVALS.parent / "tools" / "holdout-eval.mjs")]
+        subprocess.run([*tool, "freeze", str(tmp_path), "--worker-commit", commit], check=True)
+        command = [*tool, "run", str(tmp_path), "--worker-commit", commit, "--delay-ms", "0", "--endpoint", f"{server.url}/api/assistant/message"]
+        await asyncio.to_thread(subprocess.run, command, check=True, env={**os.environ, "ASSISTANT_EVAL_TOKEN": "secret"})
+        from_tool, server.paths[:] = list(server.paths), []
+        async with httpx.AsyncClient() as http:
+            await quick(pool, targets.AskZico(server.url, "secret", small_limit(pool, 10), http)).run(1, exit_when_idle=True)
+        assert server.paths == from_tool
+
+    def without_time(record):
+        return {name: value for name, value in record.items() if name != "duration_ms"}
+
+    theirs = json.loads((tmp_path / "run.json").read_text("utf-8"))["responses"]
+    ours = {row["question_id"]: row["result"] for row in await db.get_results(pool, run_id)}
+    assert len(ours) == 4
+    assert {name: without_time(record) for name, record in ours.items()} == {name: without_time(record) for name, record in theirs.items()}

@@ -37,7 +37,9 @@ It has been answering visitors since July 2026. The code on `main` is ahead of t
 release (see the [changelog](CHANGELOG.md)) and has 415 automated tests covering the contract,
 ingestion, retrieval, quotas, provider routing, and the Worker. Results on a set of 80 questions,
 including the limits it missed, are in the
-[December 2026 baseline](evals/site-pages/baseline-2026-12-24.md).
+[December 2026 baseline](evals/site-pages/baseline-2026-12-24.md) and the
+[run of 1 January 2027](evals/site-pages/run-2027-01-01.md), which met them after fixes made with the
+same questions in view.
 
 ## Production architecture
 
@@ -169,7 +171,7 @@ node tools/run-assistant-worker-retrieval-eval.mjs --eval examples/evals/assista
 - [Evaluation](docs/evaluation.md) — question sets, pass limits, baseline result, and run-once holdouts.
 - [Answer patterns](evals/patterns/README.md) — an experiment with five patterns and a LangGraph agent.
 - [Prompt injection](evals/injection/README.md) — attack cases, how to run them, and what they miss.
-- [Eval runner](evals/runner/README.md) — a service that queues evaluation runs in Postgres. In progress.
+- [Eval runner](evals/runner/README.md) — a FastAPI service that queues evaluation runs in Postgres, with a worker that survives crashes and daily limits.
 - [Release readiness](docs/releasing.md) — release, security, and publication checklist.
 - [OpenAPI contract](contract/openapi.yaml) — stable v1 HTTP interface.
 - [Changelog](CHANGELOG.md) — released changes.
