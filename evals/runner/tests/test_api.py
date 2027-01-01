@@ -82,10 +82,20 @@ async def test_state_follows_the_questions(app, client):
     run = (await start(client)).json()
     path, pool = f"/runs/{run['id']}", app.state.pool
     await pool.execute("UPDATE tasks SET state = 'done', result = '{\"answer\": \"x\"}' WHERE question_id = 'q1'")
-    await pool.execute("UPDATE tasks SET state = 'taken' WHERE question_id = 'q2'")
+    await pool.execute("UPDATE tasks SET state = 'taken', lease_token = gen_random_uuid(), lease_until = now() WHERE question_id = 'q2'")
     assert (await client.get(path)).json()["state"] == "running"
-    await pool.execute("UPDATE tasks SET state = 'failed', error = 'no reply' WHERE question_id <> 'q1'")
+    await pool.execute("UPDATE tasks SET state = 'failed', error = 'no reply', lease_token = NULL, lease_until = NULL WHERE question_id <> 'q1'")
     assert (await client.get(path)).json()["state"] == "finished"
+
+
+async def test_a_run_is_paused_while_every_question_must_wait(app, client):
+    run = (await start(client)).json()
+    await app.state.pool.execute("UPDATE tasks SET not_before = now() + interval '1 hour'")
+    paused = (await client.get(f"/runs/{run['id']}")).json()
+    assert paused["state"] == "paused" and paused["resumes_at"]
+    await app.state.pool.execute("UPDATE tasks SET not_before = now() WHERE question_id = 'q1'")
+    waiting = (await client.get(f"/runs/{run['id']}")).json()
+    assert (waiting["state"], waiting["resumes_at"]) == ("waiting", None)
 
 
 async def test_cancel_stops_waiting_questions_and_keeps_results(app, client):

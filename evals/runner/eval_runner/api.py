@@ -40,7 +40,8 @@ class Run(pydantic.BaseModel):
     questions_sha256: str
     target: Target
     created_at: datetime.datetime
-    state: typing.Literal["waiting", "running", "finished", "cancelled"]
+    state: typing.Literal["waiting", "running", "paused", "finished", "cancelled"]
+    resumes_at: datetime.datetime | None
     questions: Counts
 
 
@@ -55,9 +56,11 @@ def describe(row):
     counts = Counts(**{name: row[name] for name in Counts.model_fields})
     if counts.waiting + counts.taken == 0:
         state = "cancelled" if counts.cancelled else "finished"
+    elif row["all_wait"] and counts.taken == 0:
+        state = "paused"  # a limit is spent, or a question waits for its next try
     else:
         state = "waiting" if counts.waiting == counts.total else "running"
-    return Run(**{name: row[name] for name in ("id", "question_set", "questions_sha256", "target", "created_at")}, state=state, questions=counts)
+    return Run(**{name: row[name] for name in ("id", "question_set", "questions_sha256", "target", "created_at")}, state=state, resumes_at=row["next_at"] if state == "paused" else None, questions=counts)
 
 
 def create_app(database_url=None, token=None, evals_folder=questions.EVALS):
