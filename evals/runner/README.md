@@ -3,7 +3,8 @@
 Runs Ask Zico's evaluations from a queue in Postgres, so a run can survive a crash and carry on after a
 daily limit.
 
-**Status:** the API and the worker are here. A full run with its results comes next.
+The first full run asked live Ask Zico the 80 [site questions](../site-pages/run-2027-01-01.md) on
+1 January 2027. All of them finished in five and a half minutes without help.
 
 ## How it works
 

@@ -33,7 +33,7 @@ tags and separately versions its HTTP contract.
 - Added an experiment that compares five answer patterns and a LangGraph agent, with its scorecard.
 - Added prompt injection cases, and a check for instructions hidden in library pages.
 - Added AGENTS.md for people and coding agents who work on this repository.
-- Started an eval runner: an API that queues evaluation runs in Postgres, and a worker that asks the questions, respects daily limits and survives a crash.
+- Added an eval runner: an API that queues evaluation runs in Postgres, and a worker that asks the questions, respects daily limits and survives a crash. Its first full run is in `evals/site-pages/run-2027-01-01.md`.
 
 ## 1.0.0-rc.4 — 2026-08-09
 
