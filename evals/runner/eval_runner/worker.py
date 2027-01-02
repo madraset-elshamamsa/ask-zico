@@ -20,9 +20,10 @@ NO_REPLY = {"answer": "", "answer_mode": "no_reply", "answer_language": None, "c
 
 
 class Worker:
-    def __init__(self, pool, ask, lease_seconds=120, retry_seconds=30, poll_seconds=5):
+    def __init__(self, pool, ask, lease_seconds=120, retry_seconds=30, poll_seconds=5, patience_seconds=120):
         """`ask` takes a Task and returns its result, or raises one of the errors in targets.py."""
         self.pool, self.ask = pool, ask
+        self.patience_seconds = patience_seconds
         self.lease_seconds, self.retry_seconds, self.poll_seconds = lease_seconds, retry_seconds, poll_seconds
 
     async def run(self, concurrency=2, exit_when_idle=False):
@@ -35,7 +36,7 @@ class Worker:
             task = await queue.take(self.pool, self.lease_seconds)
             if task:
                 await self.handle(task)
-            elif exit_when_idle:
+            elif exit_when_idle and not await queue.due_within(self.pool, self.patience_seconds):
                 return
             else:
                 await asyncio.sleep(self.poll_seconds)
@@ -103,7 +104,7 @@ def setting(name, default=None):
     return value
 
 
-async def main(arguments):
+async def main(exit_when_idle):
     async with await db.open_pool(setting("DATABASE_URL")) as pool, httpx.AsyncClient() as http:
         await db.migrate(pool)
         shared = limits.Limits(pool, [
@@ -122,25 +123,35 @@ async def main(arguments):
             return await patterns(task)
 
         lease = float(setting("EVAL_RUNNER_LEASE_SECONDS", "120"))
-        await Worker(pool, ask, lease).run(int(setting("EVAL_RUNNER_CONCURRENCY", "2")), arguments.exit_when_idle)
+        await Worker(pool, ask, lease).run(int(setting("EVAL_RUNNER_CONCURRENCY", "2")), exit_when_idle)
 
 
-async def run_until_stopped(arguments):
+async def run_for(seconds):
+    """Work until no question is ready, or stop after some seconds. Returns whether nothing was left to ask."""
+    try:
+        async with asyncio.timeout(seconds):
+            await main(exit_when_idle=True)
+        return True
+    except TimeoutError:  # the worker has put its open questions back
+        return False
+
+
+async def run_until_stopped(exit_when_idle):
     """Docker stops a container with SIGTERM. Cancelling lets the worker put its questions back first."""
     current = asyncio.current_task()
     with contextlib.suppress(NotImplementedError):  # Windows has no signal handlers here
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, current.cancel)
-    await main(arguments)
+    await main(exit_when_idle)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Ask the queued questions.")
-    parser.add_argument("--exit-when-idle", action="store_true", help="stop when no question is ready")
+    parser.add_argument("--exit-when-idle", action="store_true", help="stop when no question is ready or will be soon")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs the Worker's address
     problem = None
     try:
-        asyncio.run(run_until_stopped(parser.parse_args()))
+        asyncio.run(run_until_stopped(parser.parse_args().exit_when_idle))
     except* targets.WrongSettings as group:
         problem = str(group.exceptions[0])
     except* (KeyboardInterrupt, asyncio.CancelledError):

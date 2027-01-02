@@ -28,6 +28,12 @@ async def pool(database_url):
         yield pool
 
 
+@pytest.mark.parametrize("extra", ["?channel_binding=require", "?sslmode=disable&channel_binding=require", "?channel_binding=require&sslmode=disable"])
+async def test_an_address_copied_from_neon_works(database_url, extra):
+    async with await db.open_pool(database_url + extra) as pool:
+        assert await pool.fetchval("SELECT 1") == 1
+
+
 async def new_run(pool, count=5, target="ask-zico", key="key"):
     questions = [{"id": f"q{n}", "query": f"question {n}", "locale": "en"} for n in range(1, count + 1)]
     run_id, _ = await db.create_run(pool, key, QuestionSet("small", "hash", questions), target)
@@ -39,7 +45,7 @@ async def states(pool):
 
 
 def quick(pool, ask, **settings):
-    return Worker(pool, ask, **{"retry_seconds": 0, "poll_seconds": 0.02, **settings})
+    return Worker(pool, ask, **{"retry_seconds": 0, "poll_seconds": 0.02, "patience_seconds": 0, **settings})
 
 
 # --- the queue ---
@@ -103,6 +109,19 @@ async def idle_for(worker, seconds):
     with contextlib.suppress(TimeoutError):
         async with asyncio.timeout(seconds):
             await worker.run(1)
+
+
+async def test_a_worker_waits_for_a_question_that_is_ready_soon(pool):
+    await new_run(pool, 1)
+    replies = iter([targets.Busy("HTTP 429", 0.3), None])
+
+    async def ask(task):
+        if error := next(replies):
+            raise error
+        return {"answer": "second time"}
+
+    await quick(pool, ask, patience_seconds=5).run(1, exit_when_idle=True)
+    assert await states(pool) == {"done": 1}
 
 
 async def test_a_stopped_worker_gives_its_question_back(pool):

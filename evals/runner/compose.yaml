@@ -18,6 +18,7 @@ services:
     build: &build
       context: ..
       dockerfile: runner/Dockerfile
+      target: local
     command: uvicorn --factory eval_runner.api:create_app --host 0.0.0.0
     environment:
       DATABASE_URL: &database postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/evals

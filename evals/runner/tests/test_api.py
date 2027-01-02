@@ -1,6 +1,7 @@
 import asyncio
 import uuid
 
+import asyncpg
 import pytest
 
 from conftest import running
@@ -113,6 +114,14 @@ async def test_several_processes_can_start_and_migrate_at_once(database_url):
     assert await pools[0].fetchval("SELECT count(*) FROM migrations") == len(list(db.MIGRATIONS.glob("*.sql")))
     for pool in pools:
         await pool.close()
+
+
+async def test_the_api_recovers_when_the_database_closed_its_connections(app, client, database_url):
+    run = (await start(client)).json()
+    other = await asyncpg.connect(database_url)
+    await other.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()")
+    await other.close()
+    assert (await client.get(f"/runs/{run['id']}")).status_code == 200
 
 
 async def test_settings_are_required(monkeypatch):

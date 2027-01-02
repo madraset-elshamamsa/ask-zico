@@ -80,7 +80,8 @@ def create_app(database_url=None, token=None, evals_folder=questions.EVALS):
         if given is None or not secrets.compare_digest(given.credentials.encode(), token.encode()):
             raise fastapi.HTTPException(401, "Missing or wrong token.", {"WWW-Authenticate": "Bearer"})
 
-    def get_pool(request: fastapi.Request):
+    async def get_pool(request: fastapi.Request):
+        await db.check(request.app.state.pool)
         return request.app.state.pool
 
     Pool = typing.Annotated[object, fastapi.Depends(get_pool)]
@@ -96,7 +97,6 @@ def create_app(database_url=None, token=None, evals_folder=questions.EVALS):
 
     @app.get("/health")
     async def health(pool: Pool):
-        await pool.fetchval("SELECT 1")
         return {"status": "ok"}
 
     @runs.post("", status_code=201, responses={200: {"model": Run, "description": "This key already started the run"}})

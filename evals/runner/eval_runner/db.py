@@ -1,6 +1,7 @@
 """Postgres access: the connection pool, the migrations and every query of the API."""
 import json
 import pathlib
+import re
 
 import asyncpg
 
@@ -10,9 +11,21 @@ MIGRATION_LOCK = 4_120_501
 
 
 async def open_pool(url):
+    # Neon puts this in its addresses for psql. asyncpg does not know it and would fail.
+    url = re.sub(r"[?&]channel_binding=[a-z]+$|(?<=[?&])channel_binding=[a-z]+&", "", url)
+
     async def prepare(connection):
         await connection.set_type_codec("jsonb", encoder=lambda value: json.dumps(value, ensure_ascii=False), decoder=json.loads, schema="pg_catalog")
     return await asyncpg.create_pool(url, min_size=1, max_size=10, init=prepare, command_timeout=30)
+
+
+async def check(pool):
+    """Replace connections that were closed while this process was asleep, as happens on Lambda."""
+    try:
+        await pool.fetchval("SELECT 1")
+    except (asyncpg.PostgresConnectionError, asyncpg.InterfaceError, OSError):
+        await pool.expire_connections()
+        await pool.fetchval("SELECT 1")
 
 
 async def migrate(pool):

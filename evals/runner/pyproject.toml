@@ -12,7 +12,8 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest==9.2.0"]
+aws = ["awslambdaric==4.2.3", "boto3==1.45.11"]
+dev = ["pytest==9.2.0", { include-group = "aws" }]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

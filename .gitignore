@@ -11,3 +11,5 @@ __pycache__/
 .venv/
 .cache/
 evals/runner/.env
+.terraform/
+*.tfstate*
