@@ -34,6 +34,7 @@ tags and separately versions its HTTP contract.
 - Added prompt injection cases, and a check for instructions hidden in library pages.
 - Added AGENTS.md for people and coding agents who work on this repository.
 - Added an eval runner: an API that queues evaluation runs in Postgres, and a worker that asks the questions, respects daily limits and survives a crash. Its first full run is in `evals/site-pages/run-2027-01-01.md`.
+- Added Terraform files that put the eval runner on AWS Lambda.
 
 ## 1.0.0-rc.4 — 2026-08-09
 

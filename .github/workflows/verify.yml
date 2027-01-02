@@ -59,5 +59,19 @@ jobs:
       - run: uv run --locked pytest
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      - run: docker build -f runner/Dockerfile .
+      - run: for target in local aws-api aws-worker; do docker build -f runner/Dockerfile --target $target . || exit 1; done
         working-directory: evals
+
+  eval-runner-infra:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evals/runner/infra
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+      - run: terraform fmt -check
+      - run: terraform init -backend=false
+      - run: terraform validate

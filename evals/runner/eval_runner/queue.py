@@ -38,6 +38,13 @@ async def take(pool, lease_seconds):
     return Task(**row) if row else None
 
 
+async def due_within(pool, seconds):
+    """Whether a waiting question will be ready soon, such as one that waits for its next try."""
+    return await pool.fetchval(
+        """SELECT EXISTS (SELECT FROM tasks JOIN runs ON runs.id = run_id
+                          WHERE state = 'waiting' AND cancelled_at IS NULL AND not_before <= now() + make_interval(secs => $1))""", seconds)
+
+
 async def clean_up(connection):
     """Put questions back whose worker died, and stop the open questions of cancelled runs."""
     await connection.execute(

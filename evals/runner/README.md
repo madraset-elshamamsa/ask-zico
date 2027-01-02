@@ -66,8 +66,8 @@ docker compose down                 # keeps the results; add -v to delete them
 ```
 
 `score.mjs` uses the scoring code of `tools/holdout-eval.mjs`. A test asks both tools the same questions
-and checks that they keep the same record. Keep the service on your own machine: it has one shared token
-and no HTTPS.
+and checks that they keep the same record. This setup has no HTTPS, so keep it on your own
+machine. [`infra/`](infra/README.md) puts the service on AWS.
 
 ### Without Docker
 
@@ -86,7 +86,7 @@ export GEMINI_API_KEY=...   # only for the patterns
 uv run python -m eval_runner.worker
 ```
 
-`--exit-when-idle` stops it when no question is ready.
+`--exit-when-idle` stops it when no question is ready or will be within two minutes.
 
 | Setting | Default | |
 | --- | --- | --- |
