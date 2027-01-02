@@ -12,9 +12,9 @@ you ──HTTPS──> API (Lambda) ──> Postgres (Neon) <── worker (Lamb
 - **Database:** [Neon](https://neon.com), which is outside AWS's bill and sleeps when unused.
 - **Secrets:** encrypted in Parameter Store. Each function can read only its own. They are not in
   Terraform, because its state file would hold them as plain text.
-- **Cost:** it should stay close to zero. The hourly start uses a few seconds, and a run of 80 questions
-  about 6 minutes, of the 400,000 GB-seconds that Lambda gives free each month. A budget alert
-  is made before anything else.
+- **Cost:** it should stay close to zero. A [run of 80 questions](../../site-pages/run-2027-01-02.md)
+  used 320 of the 400,000 GB-seconds that Lambda gives free each month, and the hourly start uses a few
+  seconds. A budget alert is made before anything else.
 
 The patterns can run here too if you store `GEMINI_API_KEY` for the worker. Their saved replies live
 only as long as one Lambda instance, so a paused question may pay again for its calls.

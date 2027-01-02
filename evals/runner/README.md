@@ -4,7 +4,8 @@ Runs Ask Zico's evaluations from a queue in Postgres, so a run can survive a cra
 daily limit.
 
 The first full run asked live Ask Zico the 80 [site questions](../site-pages/run-2027-01-01.md) on
-1 January 2027. All of them finished in five and a half minutes without help.
+1 January 2027, and a [second run](../site-pages/run-2027-01-02.md) did it from AWS the day after. Both
+finished in about five and a half minutes without help.
 
 ## How it works
 
