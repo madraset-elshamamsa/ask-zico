@@ -26,5 +26,6 @@ def create_app():
 
 def work(event, context):
     """Ask the questions that are ready. The schedule calls this, and a run that needs longer goes on at the next call."""
+    worker.set_up_logging()
     load_settings()
     return {"finished": asyncio.run(worker.run_for(context.get_remaining_time_in_millis() / 1000 - SPARE_SECONDS))}

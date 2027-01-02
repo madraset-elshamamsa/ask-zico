@@ -1,5 +1,7 @@
 import asyncio
 import os
+import subprocess
+import sys
 import types
 
 import pytest
@@ -57,3 +59,17 @@ async def test_the_api_starts_with_its_own_secrets(parameters):
         aws.create_app()
     parameters["/eval-runner/worker/EVAL_RUNNER_TOKEN"] = "token"
     assert aws.create_app()
+
+
+def test_the_worker_logs_each_question_on_lambda():
+    """Lambda adds its own handler to the root logger before the code starts."""
+    script = """
+import logging
+logging.getLogger().addHandler(logging.StreamHandler())
+from eval_runner import worker
+worker.set_up_logging()
+worker.log.info("h1-001-ar done")
+logging.getLogger("httpx").info("https://worker.example")
+"""
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
+    assert result.stderr == "h1-001-ar done\n"
