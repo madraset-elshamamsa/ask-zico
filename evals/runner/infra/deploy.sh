@@ -38,12 +38,20 @@ for part in api worker; do
 done
 
 repository=$(tf output -raw repository_url)
-aws ecr get-login-password | docker login --username AWS --password-stdin "${repository%%/*}"
+# Windows can't store AWS's long login in its credential manager, so the login goes in a temporary
+# Docker config that is deleted at the end. Another config also means another default Docker engine.
+engine=$(docker context inspect --format '{{.Endpoints.docker.Host}}' | tr -d '\r')
+login=$(mktemp -d)
+command -v cygpath >/dev/null && login=$(cygpath -m "$login") # the kind of path that docker.exe can read
+trap 'rm -rf "$login"' EXIT
+password=$(aws_value ecr get-login-password)
+printf '{"auths":{"%s":{"auth":"%s"}}}' "${repository%%/*}" "$(printf 'AWS:%s' "$password" | base64 | tr -d '\r\n')" >"$login/config.json"
+
 for part in api worker; do
   if ! aws ecr describe-images --repository-name eval-runner --image-ids "imageTag=$part-$tag" >/dev/null 2>&1; then
     # Lambda does not accept the extra attestation that Docker adds by default.
     docker build --platform linux/amd64 --provenance=false -f ../Dockerfile --target "aws-$part" -t "$repository:$part-$tag" ../..
-    docker push "$repository:$part-$tag"
+    DOCKER_HOST=$engine docker --config "$login" push "$repository:$part-$tag"
   fi
 done
 

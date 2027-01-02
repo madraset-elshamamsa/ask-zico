@@ -38,8 +38,8 @@ release (see the [changelog](CHANGELOG.md)) and has 415 automated tests covering
 ingestion, retrieval, quotas, provider routing, and the Worker. Results on a set of 80 questions,
 including the limits it missed, are in the
 [December 2026 baseline](evals/site-pages/baseline-2026-12-24.md) and the
-[run of 1 January 2027](evals/site-pages/run-2027-01-01.md), which met them after fixes made with the
-same questions in view.
+runs of [1](evals/site-pages/run-2027-01-01.md) and [2 January 2027](evals/site-pages/run-2027-01-02.md),
+which met them after fixes made with the same questions in view.
 
 ## Production architecture
 

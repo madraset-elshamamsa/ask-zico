@@ -104,6 +104,13 @@ def setting(name, default=None):
     return value
 
 
+def set_up_logging():
+    # Lambda has its own log handler, and then basicConfig does nothing. So set the level separately.
+    logging.basicConfig(format="%(asctime)s %(message)s")
+    logging.getLogger().setLevel(logging.INFO)
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs the Worker's address
+
+
 async def main(exit_when_idle):
     async with await db.open_pool(setting("DATABASE_URL")) as pool, httpx.AsyncClient() as http:
         await db.migrate(pool)
@@ -147,8 +154,7 @@ async def run_until_stopped(exit_when_idle):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Ask the queued questions.")
     parser.add_argument("--exit-when-idle", action="store_true", help="stop when no question is ready or will be soon")
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs the Worker's address
+    set_up_logging()
     problem = None
     try:
         asyncio.run(run_until_stopped(parser.parse_args().exit_when_idle))
