@@ -22,9 +22,16 @@ only as long as one Lambda instance, so a paused question may pay again for its 
 ## Deploy
 
 You need an AWS account, an empty Neon database in Frankfurt, Docker, Terraform 1.11 or newer, and the
-AWS CLI, signed in. On Windows, use Git Bash. Take Neon's **direct** address, not the pooled one.
+AWS CLI 2.32 or newer. On Windows, use Git Bash. Take Neon's **direct** address, not the pooled one.
+
+`sign-in.sh` opens the browser and stores no lasting keys. The scripts use only that sign-in, also when
+this computer has another AWS account set up. Some new accounts are
+[tied to one region](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html). If
+yours is, give that region instead of Frankfurt (`eu-central-1`).
 
 ```sh
+./sign-in.sh 123456789012 eu-central-1     # your account number and region; lasts up to 12 hours
+
 ./secret.sh api DATABASE_URL
 ./secret.sh api EVAL_RUNNER_TOKEN          # a long random value of your own
 ./secret.sh worker DATABASE_URL
@@ -35,7 +42,10 @@ ALERT_EMAIL=you@example.com ./deploy.sh    # shows each plan and asks before it 
 ```
 
 Run `deploy.sh` again after each new commit to update. To start and score a run, follow the
-[main README](../README.md#run-it) with the address from `terraform output api_url`, without its last slash.
+[main README](../README.md#run-it) with the `api_url` that `deploy.sh` prints at the end, without its last slash.
 
-To remove everything, run `terraform destroy -var image_tag=none -var alert_email=-`, then delete the
-secrets, the state bucket and the Neon project.
+To remove everything, run this, then delete the secrets, the state bucket and the Neon project:
+
+```sh
+(. ./aws-env.sh && use_region && tf destroy -var "region=$region" -var image_tag=none -var alert_email=-)
+```
