@@ -1,7 +1,6 @@
 variable "region" {
-  description = "AWS region. Use the one the database is in."
+  description = "AWS region. Use the one the database is in, or the nearest your account allows."
   type        = string
-  default     = "eu-central-1"
 }
 
 variable "alert_email" {

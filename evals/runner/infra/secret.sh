@@ -3,11 +3,13 @@
 #
 #   ./secret.sh api DATABASE_URL
 set -euo pipefail
-export MSYS_NO_PATHCONV=1
+cd "$(dirname "$0")"
+. ./aws-env.sh
+use_region
 
 part=${1:?api or worker} name=${2:?the name of the setting}
 read -rsp "Value of $name for the $part: " value
 echo
 [ -n "$value" ] || { echo "Nothing was typed." >&2; exit 1; }
-aws ssm put-parameter --region eu-central-1 --name "/eval-runner/$part/$name" --type SecureString --overwrite --value "$value" >/dev/null
+aws ssm put-parameter --name "/eval-runner/$part/$name" --type SecureString --overwrite --value "$value" >/dev/null
 echo "Stored."
